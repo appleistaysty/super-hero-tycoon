@@ -245,12 +245,16 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
-while true do
-	for _, d in ipairs(DROPPERS) do
-		if d.active then spawnProduct(d) end
+-- Spawn loop runs on its own thread: start() MUST return, or Main never
+-- reaches the lines after TycoonSystem.start (that is what starved the world build).
+task.spawn(function()
+	while true do
+		for _, d in ipairs(DROPPERS) do
+			if d.active then spawnProduct(d) end
+		end
+		task.wait(spawnWait)
 	end
-	task.wait(spawnWait)
-end
+end)
 end
 
 return TycoonSystem
