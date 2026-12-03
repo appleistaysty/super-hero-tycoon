@@ -1,0 +1,4 @@
+-- HUD placeholder.
+-- The real HUD is built in code by UIController (see the structure doc,
+-- section 10). This folder exists so StarterGui is part of the project
+-- tree from day one. Delete this file once UIController builds the HUD.
