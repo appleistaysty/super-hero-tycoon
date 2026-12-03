@@ -1,0 +1,1 @@
+{"name":"superhero-tycoon","tree":{"$className":"DataModel","Lighting":{"$properties":{"Technology":"Compatibility"}},"ReplicatedStorage":{"$path":"src/shared"},"ServerScriptService":{"$path":"src/server"},"StarterGui":{"$path":"src/gui"},"StarterPlayer":{"StarterPlayerScripts":{"$path":"src/client"}},"Workspace":{"$properties":{"FilteringEnabled":true}}}}
