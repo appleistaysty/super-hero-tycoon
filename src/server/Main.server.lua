@@ -1,17 +1,17 @@
--- Main.server.lua
--- Boot only. Starts the services in order and does nothing else.
--- If a service needs setup, it happens here — never inside another service.
+-- Main (server boot) — replaces the stub Main.server.lua
+-- Builds Plot1, then starts the tycoon system on it.
 
-local Services = script.Parent:WaitForChild("Services")
+local Workspace = game:GetService("Workspace")
+local ServerScriptService = game:GetService("ServerScriptService")
 
-local DataService = require(Services:WaitForChild("DataService"))
-local PlotService = require(Services:WaitForChild("PlotService"))
-local EconomyService = require(Services:WaitForChild("EconomyService"))
-local ProductionService = require(Services:WaitForChild("ProductionService"))
+local PlotBuilder = require(ServerScriptService.Classes.PlotBuilder)
+local TycoonSystem = require(ServerScriptService.Services.TycoonSystem)
 
-DataService:Init()
-PlotService:Init()
-EconomyService:Init()
-ProductionService:Init()
+local plots = Workspace:FindFirstChild("Plots") or Instance.new("Folder", Workspace)
+plots.Name = "Plots"
+local plot1 = plots:FindFirstChild("Plot1") or Instance.new("Folder", plots)
+plot1.Name = "Plot1"
 
-print("[Tycoon] server booted")
+PlotBuilder.build(plot1)
+TycoonSystem.start(plot1)
+print("[Tycoon] Plot1 built and system started — plate + Collector button only. Press Play and start buying.")
