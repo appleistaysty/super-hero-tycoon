@@ -1,39 +1,48 @@
--- WorldBuilder (ModuleScript) — ServerScriptService > Classes > WorldBuilder
--- Builds HERO BAY V3: a walled hero arena at stadium scale.
+-- WorldBuilder (ModuleScript): ServerScriptService > Classes > WorldBuilder
+-- Builds HERO BAY V5: a hero arena ringed by terrain cliff walls.
 --
--- V3 is a full redesign on the owner's orders after the V2 review:
---   · NO terrain balls — the V2 FillBall domes read as giant ugly blobs.
---     Terrain is three flat blocks (water / sand rim / grass top) and the
---     grass decoration is switched off so the ground reads smooth.
---   · BIG perimeter walls, TSB-style but bigger: navy arena walls with a
---     gold cap, a cyan light strip, battlements, corner towers, and a
---     gated opening in the south wall. Inside is ~640x640 of arena floor.
---   · The landmark is a REAL statue this time: a cream-marble hero figure
---     (stone reads as monument; coloured boxes read as toy) with gold
---     accents, standing on a tiered fountain pedestal in the plaza.
---   · FOUR superhero house plots are marked out: Plot1 (the live tycoon,
---     north) plus HERO 2 (east), HERO 3 (west), HERO 4 (south) — slab,
---     lawn, gold frame, corner pillars, name sign. Houses come later.
---   · Paths are first-class: a pathBetween() helper draws bordered,
+-- V5 changes, on the owner's orders after the V4 review:
+--   - The part-built city towers are GONE. The perimeter is now a
+--     ring of TERRAIN CLIFFS (chunky dirt/rock segments with grass
+--     caps, stepped heights) built from FillBlocks, with a gated
+--     gap in the south cliff. The V4 silhouette skyline row stays
+--     behind the cliffs as a distant backdrop.
+--   - STRIPPED DOWN to what the owner actually asked for. Deleted:
+--     every lamp post and part light, benches, flower beds, hedges,
+--     ground trees, braziers. What remains: terrain, cliffs, plaza
+--     + arena + fountain, paths, and the four marked house plots.
+-- Carried over from V3/V4:
+--   - The block statue is GONE (a real hero statue needs a real 3D
+--     mesh, not blocks). The arena centre is the tiered fountain
+--     monument on its own.
+--   - Terrain island is three flat blocks (water / sand rim /
+--     grass top), grass decoration off. NO terrain balls, ever.
+--   - FOUR superhero house plots are marked out: Plot1 (the live
+--     tycoon, north) plus HERO 2 (east), HERO 3 (west), HERO 4
+--     (south): slab, lawn, gold frame, corner pillars with glowing
+--     orbs, name sign. Houses come later.
+--   - Paths are first-class: a pathBetween() helper draws bordered,
 --     seamed promenades between any two points, plaza to every plot.
---   · A battle ARENA wraps the statue: a raised fight platform with
---     ring markings, a low arc wall with four entry gaps facing the
---     paths, braziers, and spectator benches — the statue on its
---     fountain is the arena's centre monument.
---   · CUT entirely: parkour/obby, collectible stars, lighthouse, pier,
---     boats, beach clutter, clouds, the HERO BAY name board.
+--   - A battle ARENA wraps the fountain: a raised fight platform
+--     with ring markings, a low arc wall with four entry gaps
+--     facing the paths, and entry steps.
+--   - CUT entirely: parkour/obby, collectible stars, lighthouse,
+--     pier, boats, beach clutter, clouds, the HERO BAY name board.
 --
--- WorldSystem no longer runs any gameplay systems — it only sets the
--- golden-hour lighting. Nothing in this world carries gameplay attributes.
+-- WorldSystem no longer runs any gameplay systems: it only sets
+-- the golden-hour lighting. Nothing in this world carries gameplay
+-- attributes.
 --
--- Palette (one colour story with the tycoon building): navy / gunmetal /
--- gold / gold-soft / cyan / cream / slate / deep greens / sand / water /
--- wood / warm lamp light. Real materials; SmoothPlastic only for neon.
--- Flicker rule: every overlay / trim sits at least 0.06 above its surface.
+-- Palette (one colour story with the tycoon building): navy /
+-- gunmetal / gold / gold-soft / cyan / cream / slate / deep greens /
+-- sand / water / wood / warm lamp light. Real materials;
+-- SmoothPlastic only for neon.
+-- Flicker rule: every overlay / trim sits at least 0.06 above its
+-- surface.
 --
--- Replace logic: if Workspace.World is already BayVersion 3, return it
--- untouched. Any older world is destroyed (and our terrain cleared) and
--- V3 is built fresh.
+-- Replace logic: if Workspace.World is already BayVersion 5, return
+-- it untouched. Any older world is destroyed (and our terrain
+-- cleared) and V5 is built fresh.
 
 local WorldBuilder = {}
 
@@ -63,21 +72,6 @@ local function P(parent, name, size, pos, color, mat, trans)
 	p.Color = color
 	p.Material = mat or Enum.Material.SmoothPlastic
 	p.Transparency = trans or 0
-	p.Anchored = true
-	p.CanCollide = true
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = parent
-	return p
-end
-
-local function wedge(parent, name, size, pos, color, mat)
-	local p = Instance.new("WedgePart")
-	p.Name = name
-	p.Size = size
-	p.Position = pos
-	p.Color = color
-	p.Material = mat or Enum.Material.SmoothPlastic
 	p.Anchored = true
 	p.CanCollide = true
 	p.TopSurface = Enum.SurfaceType.Smooth
@@ -127,19 +121,6 @@ local function sign(parent, name, size, pos, text, textColor)
 	return board
 end
 
--- One lamp post standing on ground of height groundY: gunmetal pole,
--- warm glowing bulb, real light.
-local function lamp(parent, x, z, groundY)
-	groundY = groundY or 0
-	pole(parent, "LampPost", 0.7, 5.5, Vector3.new(x, groundY + 2.5, z), GUNMETAL, Enum.Material.Metal)
-	local bulb = ball(parent, "LampBulb", Vector3.new(1.4, 1.4, 1.4), Vector3.new(x, groundY + 5.6, z), GOLD_SOFT, Enum.Material.Neon)
-	bulb.CanCollide = false
-	local light = Instance.new("PointLight", bulb)
-	light.Color = WARM
-	light.Brightness = 1
-	light.Range = 18
-end
-
 -- Promenade path between any two points: dark concrete centre strip, two
 -- gold-soft border strips floated above it, darker cross seams every ~14
 -- studs. Borders and seams are placed in the segment's local frame, so
@@ -159,56 +140,6 @@ local function pathBetween(parent, ax, az, bx, bz, width)
 	for off = -len / 2 + 7, len / 2 - 3.5, 14 do
 		local seam = P(parent, "PathSeam", Vector3.new(0.6, 0.12, width - 1.7), cf.Position, NAVY, Enum.Material.Concrete)
 		seam.CFrame = cf * CFrame.new(off, 0.31, 0)
-	end
-end
-
--- One tree: wood trunk, three canopy balls in rotating greens, size-varied.
-local function tree(parent, x, z, s, greens)
-	local g = greens or {LEAF, LEAF2, LEAF_DARK}
-	pole(parent, "TreeTrunk", 1.7, 7 * s, Vector3.new(x, 3.5 * s, z), WOOD, Enum.Material.Wood)
-	ball(parent, "Canopy", Vector3.new(7.5 * s, 7.5 * s, 7.5 * s), Vector3.new(x, 9 * s, z), g[1], Enum.Material.Grass)
-	ball(parent, "Canopy", Vector3.new(5.5 * s, 5.5 * s, 5.5 * s), Vector3.new(x + 1.5 * s, 11.5 * s, z), g[2], Enum.Material.Grass)
-	ball(parent, "Canopy", Vector3.new(4.5 * s, 4.5 * s, 4.5 * s), Vector3.new(x - 2 * s, 11 * s, z + 1 * s), g[3], Enum.Material.Grass)
-end
-
--- A bench on ground of height groundY (V2 pattern: 3 slats, 2 legs).
-local function bench(parent, x, z, groundY)
-	for s = -1, 1 do
-		P(parent, "BenchSlat", Vector3.new(4.4, 0.22, 0.7), Vector3.new(x, groundY + 1.05, z + s * 0.78), WOOD, Enum.Material.Wood)
-	end
-	P(parent, "BenchLeg", Vector3.new(0.3, 1.0, 1.9), Vector3.new(x - 1.8, groundY + 0.5, z), GUNMETAL, Enum.Material.Metal)
-	P(parent, "BenchLeg", Vector3.new(0.3, 1.0, 1.9), Vector3.new(x + 1.8, groundY + 0.5, z), GUNMETAL, Enum.Material.Metal)
-end
-
--- A bench built in a Model at the origin (same slats/legs as bench()),
--- then swung to (x, z) at ground height groundY, facing the plaza centre.
-local function spectatorBench(parent, x, z, groundY)
-	local bm = Instance.new("Model", parent)
-	bm.Name = "SpectatorBench"
-	for s = -1, 1 do
-		P(bm, "BenchSlat", Vector3.new(4.4, 0.22, 0.7), Vector3.new(0, 1.05, s * 0.78), WOOD, Enum.Material.Wood)
-	end
-	P(bm, "BenchLeg", Vector3.new(0.3, 1.0, 1.9), Vector3.new(-1.8, 0.5, 0), GUNMETAL, Enum.Material.Metal)
-	P(bm, "BenchLeg", Vector3.new(0.3, 1.0, 1.9), Vector3.new(1.8, 0.5, 0), GUNMETAL, Enum.Material.Metal)
-	local yaw = math.atan2(-x, 95 - z)
-	-- PivotTo(T * currentPivot) applies exactly the rigid transform T to
-	-- every part, wherever the model's own pivot happens to sit.
-	bm:PivotTo(CFrame.new(x, groundY, z) * CFrame.Angles(0, yaw, 0) * bm:GetPivot())
-end
-
--- A flower bed on ground of height groundY: bordered soil, 6 blooms.
-local function flowerBed(parent, x, z, groundY)
-	local bloomCols = {GOLD, CREAM, GOLD_SOFT}
-	P(parent, "BedSoil", Vector3.new(7, 0.5, 4), Vector3.new(x, groundY + 0.28, z), WOOD_DARK, Enum.Material.SmoothPlastic)
-	P(parent, "BedEdge", Vector3.new(7.6, 0.7, 0.4), Vector3.new(x, groundY + 0.35, z - 2.0), WOOD, Enum.Material.Wood)
-	P(parent, "BedEdge", Vector3.new(7.6, 0.7, 0.4), Vector3.new(x, groundY + 0.35, z + 2.0), WOOD, Enum.Material.Wood)
-	P(parent, "BedEdge", Vector3.new(0.4, 0.7, 3.6), Vector3.new(x - 3.6, groundY + 0.35, z), WOOD, Enum.Material.Wood)
-	P(parent, "BedEdge", Vector3.new(0.4, 0.7, 3.6), Vector3.new(x + 3.6, groundY + 0.35, z), WOOD, Enum.Material.Wood)
-	for i = 0, 5 do
-		local bx = x - 2.2 + (i % 3) * 2.2
-		local bz = z - 0.9 + math.floor(i / 3) * 1.8
-		local bloom = ball(parent, "Bloom", Vector3.new(0.85, 0.85, 0.85), Vector3.new(bx, groundY + 0.95, bz), bloomCols[(i % 3) + 1], Enum.Material.Neon)
-		bloom.CanCollide = false
 	end
 end
 
@@ -237,78 +168,13 @@ local function heroPlot(parent, cx, cz, label)
 	P(parent, "SignPost", Vector3.new(0.5, 3.4, 0.5), Vector3.new(cx + 6.5, 1.7, cz + 53.5), GUNMETAL, Enum.Material.Metal)
 end
 
--- ===== THE STATUE — cream marble hero on the fountain pedestal =====
--- All stone, gold accents only. Built in relative heights above baseY
--- (the pedestal top) so the pose arithmetic stays readable. Faces +Z.
-local function statue(parent, cx, cz, baseY)
-	local s = Instance.new("Model", parent)
-	s.Name = "HeroStatue"
-	local M = Enum.Material.Marble
-	local function at(name, size, rx, ry, rz)
-		return P(s, name, size, Vector3.new(cx + rx, baseY + ry, cz + rz), CREAM, M)
-	end
-
-	-- Legs: boots, wedge shins sweeping down to the foot, thigh boxes.
-	at("BootL", Vector3.new(1.3, 1.0, 2.4), -0.85, 0.5, 0.15)
-	at("BootR", Vector3.new(1.3, 1.0, 2.4), 0.85, 0.5, 0.15)
-	local shinL = wedge(s, "ShinL", Vector3.new(1.4, 2.6, 2.2), Vector3.new(cx - 0.85, baseY + 2.3, cz + 0.25), CREAM, M)
-	local shinR = wedge(s, "ShinR", Vector3.new(1.4, 2.6, 2.2), Vector3.new(cx + 0.85, baseY + 2.3, cz + 0.25), CREAM, M)
-	at("ThighL", Vector3.new(1.6, 2.8, 2.0), -0.85, 4.6, 0)
-	at("ThighR", Vector3.new(1.6, 2.8, 2.0), 0.85, 4.6, 0)
-	-- Hips + gold belt
-	at("Hips", Vector3.new(3.6, 1.7, 2.1), 0, 6.6, 0)
-	P(s, "Belt", Vector3.new(3.8, 0.65, 2.3), Vector3.new(cx, baseY + 7.6, cz), GOLD, Enum.Material.Metal)
-	-- Torso, chest plate, gold emblem medallion
-	at("Torso", Vector3.new(4.4, 5.2, 2.3), 0, 10.4, 0)
-	at("ChestPlate", Vector3.new(3.5, 3.3, 0.35), 0, 11.1, 1.42)
-	local emblem = ball(s, "Emblem", Vector3.new(1.9, 1.9, 0.55), Vector3.new(cx, baseY + 11.3, cz + 1.62), GOLD, Enum.Material.Neon)
-	emblem.CanCollide = false
-	-- Shoulder pads
-	ball(s, "ShoulderL", Vector3.new(3.1, 2.1, 3.1), Vector3.new(cx - 2.75, baseY + 12.6, cz), CREAM, M)
-	ball(s, "ShoulderR", Vector3.new(3.1, 2.1, 3.1), Vector3.new(cx + 2.75, baseY + 12.6, cz), CREAM, M)
-	-- Left arm resting down
-	local armL = at("ArmUpperL", Vector3.new(1.25, 3.6, 1.25), -3.15, 11.3, 0)
-	armL.CFrame = CFrame.new(armL.Position) * CFrame.Angles(0, 0, math.rad(7))
-	local foreL = at("ArmForeL", Vector3.new(1.15, 3.3, 1.15), -3.6, 8.2, 0.15)
-	foreL.CFrame = CFrame.new(foreL.Position) * CFrame.Angles(0, 0, math.rad(-5))
-	ball(s, "FistL", Vector3.new(1.35, 1.35, 1.35), Vector3.new(cx - 3.75, baseY + 6.3, cz + 0.15), CREAM, M)
-	-- Right arm raised, holding the gold energy orb
-	local armR = at("ArmUpperR", Vector3.new(1.25, 3.8, 1.25), 4.16, 13.87, 0)
-	armR.CFrame = CFrame.new(armR.Position) * CFrame.Angles(0, 0, math.rad(-48))
-	local foreR = at("ArmForeR", Vector3.new(1.15, 3.5, 1.15), 5.93, 16.85, 0)
-	foreR.CFrame = CFrame.new(foreR.Position) * CFrame.Angles(0, 0, math.rad(-12))
-	ball(s, "FistR", Vector3.new(1.35, 1.35, 1.35), Vector3.new(cx + 6.3, baseY + 18.56, cz), CREAM, M)
-	local orb = ball(s, "EnergyOrb", Vector3.new(2.1, 2.1, 2.1), Vector3.new(cx + 6.3, baseY + 20.1, cz), GOLD, Enum.Material.Neon)
-	orb.CanCollide = false
-	local orbLight = Instance.new("PointLight", orb)
-	orbLight.Color = GOLD
-	orbLight.Brightness = 1.4
-	orbLight.Range = 20
-	-- Neck, head, gold laurel band (8 tiny boxes in a ring on the head)
-	at("Neck", Vector3.new(1.3, 0.9, 1.3), 0, 13.4, 0)
-	ball(s, "Head", Vector3.new(2.2, 2.2, 2.2), Vector3.new(cx, baseY + 14.6, cz), CREAM, M)
-	for i = 0, 7 do
-		local a = math.rad(i * 45)
-		local band = P(s, "Laurel", Vector3.new(0.55, 0.3, 0.3), Vector3.new(cx + math.cos(a) * 1.0, baseY + 15.35, cz + math.sin(a) * 1.0), GOLD, Enum.Material.Metal)
-		band.CFrame = CFrame.new(band.Position) * CFrame.Angles(0, -a, 0)
-	end
-	-- Cape: three marble wedges fanning down the back — stone drapery.
-	local capeC = wedge(s, "CapeCentre", Vector3.new(3.8, 9.5, 1.1), Vector3.new(cx, baseY + 8.3, cz - 1.85), CREAM, M)
-	capeC.CFrame = CFrame.new(capeC.Position) * CFrame.Angles(math.rad(10), 0, 0)
-	local capeL = wedge(s, "CapeL", Vector3.new(2.3, 8.5, 1.0), Vector3.new(cx - 2.3, baseY + 8.0, cz - 1.8), CREAM, M)
-	capeL.CFrame = CFrame.new(capeL.Position) * CFrame.Angles(math.rad(12), 0, math.rad(12))
-	local capeR = wedge(s, "CapeR", Vector3.new(2.3, 8.5, 1.0), Vector3.new(cx + 2.3, baseY + 8.0, cz - 1.8), CREAM, M)
-	capeR.CFrame = CFrame.new(capeR.Position) * CFrame.Angles(math.rad(12), 0, math.rad(-12))
-	return s
-end
-
 function WorldBuilder.build()
 	local Workspace = game:GetService("Workspace")
 
 	-- ===== Replace logic =====
 	local existing = Workspace:FindFirstChild("World")
 	if existing then
-		if existing:GetAttribute("BayVersion") == 3 then
+		if existing:GetAttribute("BayVersion") == 5 then
 			return existing
 		end
 		-- Older bay: only our generated content lives in this place,
@@ -329,7 +195,7 @@ function WorldBuilder.build()
 
 	local world = Instance.new("Folder", Workspace)
 	world.Name = "World"
-	world:SetAttribute("BayVersion", 3)
+	world:SetAttribute("BayVersion", 5)
 	local m = Instance.new("Model", world)
 	m.Name = "HeroBay"
 
@@ -340,50 +206,94 @@ function WorldBuilder.build()
 	P(m, "TrimWest", Vector3.new(1.2, 0.24, 90.8), Vector3.new(-61, 0.24, -20), GOLD, Enum.Material.Metal)
 	P(m, "TrimEast", Vector3.new(1.2, 0.24, 90.8), Vector3.new(61, 0.24, -20), GOLD, Enum.Material.Metal)
 
-	-- ===== ARENA WALLS — big TSB-style perimeter at +-318 =====
-	-- Island centre is (0,-10), so the south wall sits at z 308, north at -328.
-	local WALL_TOP = 26
-	-- Main boxes (south wall is split for the gate)
-	P(m, "WallNorth", Vector3.new(640, WALL_TOP, 5), Vector3.new(0, 13, -328), NAVY, Enum.Material.Metal)
-	P(m, "WallEast", Vector3.new(5, WALL_TOP, 640), Vector3.new(318, 13, -10), NAVY, Enum.Material.Metal)
-	P(m, "WallWest", Vector3.new(5, WALL_TOP, 640), Vector3.new(-318, 13, -10), NAVY, Enum.Material.Metal)
-	P(m, "WallSouthL", Vector3.new(305, WALL_TOP, 5), Vector3.new(-167.5, 13, 308), NAVY, Enum.Material.Metal)
-	P(m, "WallSouthR", Vector3.new(305, WALL_TOP, 5), Vector3.new(167.5, 13, 308), NAVY, Enum.Material.Metal)
-	-- South gate: gold lintel across the 30-wide opening + gold edge pillars
-	P(m, "GateLintel", Vector3.new(36, 6, 5), Vector3.new(0, 23, 308), GOLD, Enum.Material.Metal)
-	P(m, "GatePillar", Vector3.new(1.6, 20, 6.5), Vector3.new(-15.8, 10, 308), GOLD, Enum.Material.Metal)
-	P(m, "GatePillar", Vector3.new(1.6, 20, 6.5), Vector3.new(15.8, 10, 308), GOLD, Enum.Material.Metal)
-	-- Gold cap trim along the top of every wall
-	P(m, "WallTrimN", Vector3.new(640, 1.2, 6.5), Vector3.new(0, 26.6, -328), GOLD, Enum.Material.Metal)
-	P(m, "WallTrimE", Vector3.new(6.5, 1.2, 640), Vector3.new(318, 26.6, -10), GOLD, Enum.Material.Metal)
-	P(m, "WallTrimW", Vector3.new(6.5, 1.2, 640), Vector3.new(-318, 26.6, -10), GOLD, Enum.Material.Metal)
-	P(m, "WallTrimSL", Vector3.new(305, 1.2, 6.5), Vector3.new(-167.5, 26.6, 308), GOLD, Enum.Material.Metal)
-	P(m, "WallTrimSR", Vector3.new(305, 1.2, 6.5), Vector3.new(167.5, 26.6, 308), GOLD, Enum.Material.Metal)
-	P(m, "WallTrimGate", Vector3.new(36, 1.2, 6.5), Vector3.new(0, 26.6, 308), GOLD, Enum.Material.Metal)
-	-- Cyan light strip on the INNER face at height 19
-	P(m, "WallStripN", Vector3.new(640, 0.5, 0.3), Vector3.new(0, 19, -325.35), CYAN, Enum.Material.Neon)
-	P(m, "WallStripE", Vector3.new(0.3, 0.5, 640), Vector3.new(315.35, 19, -10), CYAN, Enum.Material.Neon)
-	P(m, "WallStripW", Vector3.new(0.3, 0.5, 640), Vector3.new(-315.35, 19, -10), CYAN, Enum.Material.Neon)
-	P(m, "WallStripSL", Vector3.new(305, 0.5, 0.3), Vector3.new(-167.5, 19, 305.35), CYAN, Enum.Material.Neon)
-	P(m, "WallStripSR", Vector3.new(305, 0.5, 0.3), Vector3.new(167.5, 19, 305.35), CYAN, Enum.Material.Neon)
-	-- Battlements on top of the gold cap, every 16 studs (kept clear of corners)
-	for t = -296, 296, 16 do
-		P(m, "Battlement", Vector3.new(4, 3, 4.6), Vector3.new(t, 28.7, -328), NAVY, Enum.Material.Metal)
-		P(m, "Battlement", Vector3.new(4, 3, 4.6), Vector3.new(t, 28.7, 308), NAVY, Enum.Material.Metal)
-		P(m, "Battlement", Vector3.new(4.6, 3, 4), Vector3.new(318, 28.7, -10 + t), NAVY, Enum.Material.Metal)
-		P(m, "Battlement", Vector3.new(4.6, 3, 4), Vector3.new(-318, 28.7, -10 + t), NAVY, Enum.Material.Metal)
+	-- ===== CLIFF RING: terrain cliffs are the wall =====
+	-- Chunky stepped cliffs built from Terrain FillBlocks on the old
+	-- wall lines (centres on x = +-318 and z = 308 / -328, island
+	-- centre (0,-10)), depth 26, so the inner face lands ~305 from
+	-- the centre lines and the plots, paths and plaza stay clear.
+	-- Each 40-stud segment is three stacked blocks: a dirt (Ground)
+	-- body, a Rock band, and a Grass cap. Heights step
+	-- deterministically between 24 and 38 (formula, never random),
+	-- so every server builds the identical bay. The south cliff
+	-- leaves a gated gap at x = 0. Behind the cliffs, the V4
+	-- silhouette skyline row stays on as a distant backdrop.
+	math.randomseed(7) -- silhouette windows only
+	local CITY_DARK = Color3.fromRGB(20, 24, 36)
+
+	local function cliffSegment(cx, cz, alongZ, h)
+		local function layer(cy, sy, mat)
+			if alongZ then
+				terrain:FillBlock(CFrame.new(cx, cy, cz), Vector3.new(26, sy, 42), mat)
+			else
+				terrain:FillBlock(CFrame.new(cx, cy, cz), Vector3.new(42, sy, 26), mat)
+			end
+		end
+		layer((h - 7) / 2, h - 3, Enum.Material.Ground) -- y -2 .. h-5
+		layer(h - 3.5, 3, Enum.Material.Rock) -- y h-5 .. h-2
+		layer(h - 1, 2, Enum.Material.Grass) -- y h-2 .. h
 	end
-	-- Corner towers: gunmetal drum, gold cap, cyan lamp on top
-	for _, c in ipairs({{318, 308}, {318, -328}, {-318, 308}, {-318, -328}}) do
-		local tx, tz = c[1], c[2]
-		pole(m, "CornerTower", 16, 38, Vector3.new(tx, 19, tz), GUNMETAL, Enum.Material.Metal)
-		pole(m, "TowerCap", 18, 2.5, Vector3.new(tx, 39.25, tz), GOLD, Enum.Material.Metal)
-		local lampBall = ball(m, "TowerLamp", Vector3.new(2.4, 2.4, 2.4), Vector3.new(tx, 41.6, tz), CYAN, Enum.Material.Neon)
-		lampBall.CanCollide = false
-		local tl = Instance.new("PointLight", lampBall)
-		tl.Color = CYAN
-		tl.Brightness = 1.2
-		tl.Range = 30
+
+	-- sideIndex: 0 north, 1 south, 2 east, 3 west. Segments run
+	-- corner to corner and overlap at the corners; terrain rewrites
+	-- the same voxels, so the overlaps are harmless.
+	local function cliffSide(sideIndex, fixed, alongZ)
+		for seg = 0, 15 do
+			local h = 24 + ((seg * 7 + sideIndex * 13) % 5) * 3.5
+			if alongZ then
+				cliffSegment(fixed, -310 + seg * 40, true, h)
+			else
+				local cx = -300 + seg * 40
+				-- South gate: skip the two segments centred at
+				-- x = -20 and +20, leaving an 80-wide gap at x = 0.
+				if not (sideIndex == 1 and math.abs(cx) < 30) then
+					cliffSegment(cx, fixed, false, h)
+				end
+			end
+		end
+	end
+	cliffSide(0, -328, false) -- north
+	cliffSide(1, 308, false) -- south (gate gap at x = 0)
+	cliffSide(2, 318, true) -- east
+	cliffSide(3, -318, true) -- west
+
+	-- South gate dressing: navy pillars with gold caps flank the
+	-- gap, gold-trimmed beam across the top. Purely visual — the
+	-- gate is the world exit.
+	for _, gx in ipairs({-42, 42}) do
+		P(m, "GatePillar", Vector3.new(4, 16, 4), Vector3.new(gx, 8, 308), NAVY, Enum.Material.Metal)
+		P(m, "GatePillarCap", Vector3.new(4.6, 1, 4.6), Vector3.new(gx, 16.5, 308), GOLD, Enum.Material.Metal)
+	end
+	P(m, "GateBeam", Vector3.new(88, 2.5, 4), Vector3.new(0, 17, 308), NAVY, Enum.Material.Metal)
+	P(m, "GateBeamTrim", Vector3.new(88, 0.7, 4.5), Vector3.new(0, 18.6, 308), GOLD, Enum.Material.Metal)
+
+	-- Second skyline row: taller, darker silhouettes behind the
+	-- cliffs, bases sunk to y -6 so they root into the sand/water
+	-- edge instead of floating. A matching gap stays behind the gate.
+	local function silhouette(cx, cz, fx, fz)
+		local w = math.random(30, 42)
+		local d = math.random(24, 30)
+		local h = math.random(60, 90)
+		local size = (fx == 0) and Vector3.new(w, h + 6, d) or Vector3.new(d, h + 6, w)
+		P(m, "SkylineTower", size, Vector3.new(cx, (h + 6) / 2 - 6, cz), CITY_DARK, Enum.Material.Concrete)
+		for _ = 1, 4 do
+			local off = (math.random() - 0.5) * (w - 10)
+			local wy = 12 + math.random() * (h - 24)
+			local px = cx + fx * (d / 2 + 0.08) + (-fz) * off
+			local pz = cz + fz * (d / 2 + 0.08) + fx * off
+			local wsize = (fx == 0) and Vector3.new(1.8, 2.4, 0.15) or Vector3.new(0.15, 2.4, 1.8)
+			local win = P(m, "SkylineWindow", wsize, Vector3.new(px, wy, pz), (math.random() < 0.7) and WARM or CYAN, Enum.Material.Neon)
+			win.CanCollide = false
+		end
+	end
+	for _, sx in ipairs({-290, -200, -110, -20, 70, 160, 250}) do
+		silhouette(sx, -358, 0, 1)
+		if sx ~= -20 then
+			silhouette(sx, 338, 0, -1)
+		end
+	end
+	for _, sz in ipairs({-300, -210, -120, -30, 60, 150, 240}) do
+		silhouette(-348, sz, 1, 0)
+		silhouette(348, sz, -1, 0)
 	end
 
 	-- ===== PLAZA (centre (0, 95)) =====
@@ -392,9 +302,9 @@ function WorldBuilder.build()
 	-- Ring path around the plaza centre + its gold edge line
 	disc(m, "PlazaRing", 84, 0.36, Vector3.new(0, 0.26, 95), PATH_COL, Enum.Material.Concrete) -- top y 0.44
 	disc(m, "PlazaRingTrim", 86.5, 0.12, Vector3.new(0, 0.35, 95), GOLD, Enum.Material.Metal) -- top y 0.41
-	-- ===== BATTLE ARENA — a fight ring wrapping the statue =====
+	-- ===== BATTLE ARENA — a fight ring wrapping the fountain =====
 	-- Raised gunmetal platform (top y 0.9). Inside r 34 it swallows the
-	-- lower plaza discs; the fountain + statue group rides STATUE_LIFT
+	-- lower plaza discs; the fountain group rides FOUNTAIN_LIFT
 	-- (see below) so the pedestal stands on the platform, not the plaza.
 	disc(m, "ArenaPlatform", 68, 1.2, Vector3.new(0, 0.3, 95), GUNMETAL, Enum.Material.Metal) -- top y 0.9
 	-- Gold medallion ring ON the platform, ringing the pedestal
@@ -430,47 +340,21 @@ function WorldBuilder.build()
 	spawn.Neutral = true
 	spawn.Duration = 0
 
-	-- ===== Fountain pedestal + THE STATUE =====
-	-- The whole group rides STATUE_LIFT above its old plaza heights:
+	-- ===== Fountain pedestal: the arena's centre monument =====
+	-- The block statue that stood on this pedestal is removed on the
+	-- owner's order: a real hero statue needs a real 3D mesh, not
+	-- blocks. The tiered fountain stays as the centrepiece.
+	-- The fountain rides FOUNTAIN_LIFT above its old plaza heights:
 	-- the arena platform top (0.9) sits 0.46 above the plaza ring top
 	-- (0.44), and the pedestal stands on the platform.
-	local STATUE_LIFT = 0.46
+	local FOUNTAIN_LIFT = 0.46
 	-- Three marble tiers; a glass water ring sits on tier 1 around tier 2.
-	disc(m, "FountainTier1", 30, 1.2, Vector3.new(0, 1.04 + STATUE_LIFT, 95), CREAM, Enum.Material.Marble) -- top y 2.10
-	local water = disc(m, "FountainWater", 26, 0.2, Vector3.new(0, 1.64 + STATUE_LIFT, 95), CYAN, Enum.Material.Glass, 0.45) -- top y 2.20
+	disc(m, "FountainTier1", 30, 1.2, Vector3.new(0, 1.04 + FOUNTAIN_LIFT, 95), CREAM, Enum.Material.Marble) -- top y 2.10
+	local water = disc(m, "FountainWater", 26, 0.2, Vector3.new(0, 1.64 + FOUNTAIN_LIFT, 95), CYAN, Enum.Material.Glass, 0.45) -- top y 2.20
 	water.CanCollide = false
-	disc(m, "FountainTier2", 22, 1.2, Vector3.new(0, 2.24 + STATUE_LIFT, 95), CREAM, Enum.Material.Marble) -- top y 3.30
-	disc(m, "FountainTier3", 15, 1.4, Vector3.new(0, 3.54 + STATUE_LIFT, 95), CREAM, Enum.Material.Marble) -- top y 4.70
-	-- Four gold lamp balls on marble posts around the pool rim
-	for i = 0, 3 do
-		local a = math.rad(45 + i * 90)
-		local lx = math.cos(a) * 17.5
-		local lz = 95 + math.sin(a) * 17.5
-		pole(m, "PoolPost", 0.5, 1.6, Vector3.new(lx, 1.24 + STATUE_LIFT, lz), CREAM, Enum.Material.Marble)
-		local pb = ball(m, "PoolLamp", Vector3.new(1.3, 1.3, 1.3), Vector3.new(lx, 2.59 + STATUE_LIFT, lz), GOLD_SOFT, Enum.Material.Neon)
-		pb.CanCollide = false
-		local pl = Instance.new("PointLight", pb)
-		pl.Color = WARM
-		pl.Brightness = 0.9
-		pl.Range = 14
-	end
-	statue(m, 0, 95, 4.24 + STATUE_LIFT)
-
-	-- Plaza dressing: lamp ring, benches, flower beds
-	for i = 0, 7 do
-		local a = math.rad(22.5 + i * 45)
-		lamp(m, math.cos(a) * 44, 95 + math.sin(a) * 44, 0.3)
-	end
-	-- (These four stand at r ~31 from the centre — inside the arena
-	-- platform — so they sit on the platform top, 0.9, not the plaza.)
-	for _, bp in ipairs({{-18, 70}, {18, 70}, {-18, 120}, {18, 120}}) do
-		bench(m, bp[1], bp[2], 0.9)
-	end
-	for _, fb in ipairs({{-26, 62}, {26, 62}, {-26, 128}, {26, 128}}) do
-		flowerBed(m, fb[1], fb[2], 0.3)
-	end
-
-	-- ===== Arena ring wall, entry steps, braziers, spectator benches =====
+	disc(m, "FountainTier2", 22, 1.2, Vector3.new(0, 2.24 + FOUNTAIN_LIFT, 95), CREAM, Enum.Material.Marble) -- top y 3.30
+	disc(m, "FountainTier3", 15, 1.4, Vector3.new(0, 3.54 + FOUNTAIN_LIFT, 95), CREAM, Enum.Material.Marble) -- top y 4.70
+	-- ===== Arena ring wall and entry steps =====
 	-- The wall rings the platform at r 35.5, standing on the plaza ring
 	-- (top 0.44). Four entry gaps face the four path targets; their
 	-- centre angles are computed from the targets themselves, so the
@@ -516,68 +400,19 @@ function WorldBuilder.build()
 		local s1 = P(m, "ArenaStep", Vector3.new(10, 0.21, 2.2), Vector3.new(dx * 37.2, 0.545, 95 + dz * 37.2), SLATE, Enum.Material.Concrete)
 		s1.CFrame = CFrame.new(s1.Position) * CFrame.Angles(0, yaw, 0)
 	end
-	-- Braziers just outside the wall, on the diagonals between the gaps
-	for i = 0, 3 do
-		local a = math.rad(45 + i * 90)
-		local bx = math.cos(a) * 40
-		local bz = 95 + math.sin(a) * 40
-		pole(m, "BrazierPole", 0.8, 3.4, Vector3.new(bx, 0.44 + 1.7, bz), GUNMETAL, Enum.Material.Metal)
-		ball(m, "BrazierBowl", Vector3.new(2.6, 1.3, 2.6), Vector3.new(bx, 0.44 + 3.75, bz), GOLD, Enum.Material.Metal)
-		local flame = ball(m, "BrazierFlame", Vector3.new(1.5, 1.5, 1.5), Vector3.new(bx, 0.44 + 4.45, bz), GOLD, Enum.Material.Neon)
-		flame.CanCollide = false
-		local fl = Instance.new("PointLight", flame)
-		fl.Color = Color3.fromRGB(255, 180, 90)
-		fl.Brightness = 1.2
-		fl.Range = 16
-	end
-	-- Spectator benches in an arc outside the wall, south half, facing
-	-- the arena. At r 46 they stand on the plaza outer disc (top 0.3).
-	for _, deg in ipairs({28, 56, 78, 102, 124, 152}) do
-		local a = math.rad(deg)
-		spectatorBench(m, math.cos(a) * 46, 95 + math.sin(a) * 46, 0.3)
-	end
-
 	-- ===== PATHS — plaza to every house plot =====
 	pathBetween(m, 0, 95, 0, 30, 14) -- plaza -> Plot1 (north)
 	pathBetween(m, 0, 95, 195, -20, 10) -- plaza -> HERO 2 (east, diagonal)
 	pathBetween(m, 0, 95, -195, -20, 10) -- plaza -> HERO 3 (west, diagonal)
 	pathBetween(m, 0, 95, 0, 190, 10) -- plaza -> HERO 4 (south)
 
-	-- Hedges flanking the main north path
-	for _, hx in ipairs({-8.6, 8.6}) do
-		for _, hz in ipairs({33, 42}) do
-			P(m, "Hedge", Vector3.new(1.2, 0.9, 7), Vector3.new(hx, 0.55, hz), LEAF_DARK, Enum.Material.Grass)
-		end
-	end
-	-- Path-side lamps: main path pair, HERO 4 path pair, one per diagonal
-	lamp(m, -9.5, 58, 0)
-	lamp(m, 9.5, 58, 0)
-	lamp(m, -9, 168, 0)
-	lamp(m, 9, 168, 0)
-	lamp(m, 102, 44, 0)
-	lamp(m, -102, 44, 0)
-
 	-- ===== The other three superhero house plots =====
 	heroPlot(m, 195, -20, "HERO 2")
 	heroPlot(m, -195, -20, "HERO 3")
 	heroPlot(m, 0, 205, "HERO 4")
 
-	-- ===== Trees — along the walls and between the plots =====
-	local treeSpots = {
-		{-115, 70}, {115, 70}, {90, 130}, {-90, 130}, {150, 120}, {-150, 120},
-		{60, -120}, {-60, -120}, {140, -140}, {-140, -140}, {230, 90}, {-230, 90},
-		{230, -130}, {-230, -130}, {110, 230}, {-110, 230}, {0, -180}, {90, -190},
-	}
-	local greenSets = {
-		{LEAF, LEAF2, LEAF_DARK}, {LEAF2, LEAF_DARK, LEAF}, {LEAF_DARK, LEAF, LEAF2},
-	}
-	for i, tp in ipairs(treeSpots) do
-		local s = 0.85 + (i % 3) * 0.15
-		tree(m, tp[1], tp[2], s, greenSets[(i % 3) + 1])
-	end
-
 	m.PrimaryPart = plazaOuter
-	print("[World] Hero Bay V3 built: walled hero arena, battle arena around the statue, 4 house plots.")
+	print("[World] Hero Bay V5 built: terrain cliff walls, fountain battle arena, 4 house plots, skyline backdrop.")
 	return world
 end
 
