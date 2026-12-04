@@ -1,7 +1,12 @@
 -- WorldSystem (ModuleScript) — ServerScriptService > Services > WorldSystem
--- As of Hero Bay V3 this system does ONE thing: the golden-hour lighting
--- polish (clock time, atmosphere, sun rays, bloom — each added only if
+-- As of Hero Bay V3 this system does ONE thing: the lighting polish
+-- (clock time, atmosphere, sun rays, bloom — effects added only if
 -- missing, so a designer's own Lighting setup is never overridden).
+-- V7: bright afternoon instead of golden hour. The evening light +
+-- atmosphere were washing the world's colours blue, so ClockTime
+-- (14.2) and Atmosphere Density (0.22) are now SET unconditionally —
+-- those two only — so colours read true. Sun rays and bloom stay
+-- mild polish (0.08 / 0.25, unchanged).
 --
 -- Everything else that used to live here is CUT by owner order in V3:
 -- leaderstats Stars, collectible stars, bounce pads, speed pads and the
@@ -14,13 +19,14 @@ local Lighting = game:GetService("Lighting")
 local WorldSystem = {}
 
 function WorldSystem.start()
-	Lighting.ClockTime = 17.3
-	if not Lighting:FindFirstChildOfClass("Atmosphere") then
-		local atmo = Instance.new("Atmosphere", Lighting)
-		atmo.Density = 0.28
+	Lighting.ClockTime = 14.2 -- V7: bright afternoon, set unconditionally
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	if not atmo then
+		atmo = Instance.new("Atmosphere", Lighting)
 		atmo.Color = Color3.fromRGB(242, 228, 198)
 		atmo.Decay = Color3.fromRGB(27, 32, 46)
 	end
+	atmo.Density = 0.22 -- V7: thinner air, set unconditionally — colours read true
 	if not Lighting:FindFirstChildOfClass("SunRaysEffect") then
 		local rays = Instance.new("SunRaysEffect", Lighting)
 		rays.Intensity = 0.08
@@ -31,7 +37,7 @@ function WorldSystem.start()
 		bloom.Size = 24
 		bloom.Threshold = 1.2
 	end
-	print("[World] Hero Bay systems live: golden-hour lighting set.")
+	print("[World] Hero Bay systems live: bright afternoon lighting set.")
 end
 
 return WorldSystem
