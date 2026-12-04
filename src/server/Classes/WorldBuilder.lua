@@ -1,6 +1,18 @@
 -- WorldBuilder (ModuleScript): ServerScriptService > Classes > WorldBuilder
--- Builds HERO BAY V6: closed cliff walls, bigger bay.
+-- Builds HERO BAY V7: closed cliff walls, bigger bay.
 --
+-- V7 changes, on the owner's orders after the V6 playtest (the
+-- cliffs read pale grey-tan, not his reference's rich dirt brown,
+-- and the ground looked like dark blue-grey mud):
+--   - WALL COLOURS go rich warm dirt: body (148,94,55), darker band
+--     (112,76,48), lighter warm cap (172,122,74) — all Rock.
+--   - GROUND IS PARTS NOW: the sand + dirt terrain layers are gone
+--     (terrain material colours can't be controlled). A 9x9 grid of
+--     102-stud dirt tiles — Sand material tinted warm dirt brown,
+--     with a deterministic per-tile shade variation — covers the
+--     bay. Only the water stays terrain. WorldSystem brightens the
+--     scene to match (bright afternoon, thinner atmosphere) so the
+--     colours read true instead of washed blue.
 -- V6 changes, on the owner's orders after the V5 playtest (his
 -- screenshots showed the OLD baked world still in his place — the
 -- version-gated replace never cleared it):
@@ -17,8 +29,8 @@
 --     +-400 — a FULLY CLOSED ring: no gate, no gap. The cliffs
 --     tower over everything inside ("more than 100, very tall").
 --   - BIGGER BAY, DIRT GROUND: the island grows with the ring
---     (water 880 / sand 848 / dirt 816, all flat terrain blocks)
---     and the top layer is DIRT (Ground material), not grass.
+--     and the top layer is DIRT, not grass. (V7: the ground is a
+--     grid of dirt tile parts over terrain water — see above.)
 --     Grass survives only as the four plot lawns — the minimal
 --     grass the owner wants. The plots spread out for more free
 --     space — HERO 2 (260,-30), HERO 3 (-260,-30), HERO 4 (0,275).
@@ -46,8 +58,8 @@
 --     pier, boats, beach clutter, clouds, the HERO BAY name board.
 --
 -- WorldSystem no longer runs any gameplay systems: it only sets
--- the golden-hour lighting. Nothing in this world carries gameplay
--- attributes.
+-- the lighting (bright afternoon as of V7). Nothing in this world
+-- carries gameplay attributes.
 --
 -- Palette (one colour story with the tycoon building): navy /
 -- gunmetal / gold / gold-soft / cyan / cream / slate / deep greens /
@@ -56,9 +68,9 @@
 -- Flicker rule: every overlay / trim sits at least 0.06 above its
 -- surface.
 --
--- Replace logic: a World folder already stamped BayVersion 6 is
+-- Replace logic: a World folder already stamped BayVersion 7 is
 -- returned untouched. Anything else: terrain is cleared and the
--- folder destroyed, then V6 is built fresh.
+-- folder destroyed, then V7 is built fresh.
 
 local WorldBuilder = {}
 
@@ -77,9 +89,10 @@ local SAND = Color3.fromRGB(232, 208, 160)
 local WOOD = Color3.fromRGB(120, 82, 48)
 local WOOD_DARK = Color3.fromRGB(74, 54, 36)
 local PATH_COL = Color3.fromRGB(52, 58, 74)
-local DIRT = Color3.fromRGB(122, 84, 52)
-local ROCK_BAND = Color3.fromRGB(105, 96, 88)
-local DIRT_LIGHT = Color3.fromRGB(140, 102, 64)
+local DIRT = Color3.fromRGB(148, 94, 55) -- V7: rich warm dirt (V6 read pale grey-tan)
+local ROCK_BAND = Color3.fromRGB(112, 76, 48) -- V7: darker warm band
+local DIRT_LIGHT = Color3.fromRGB(172, 122, 74) -- V7: lighter warm dirt cap
+local DIRT_GROUND = Color3.fromRGB(136, 90, 56) -- V7: ground tile base (packed dirt)
 
 -- ===== Small builders =====
 local function P(parent, name, size, pos, color, mat, trans)
@@ -198,11 +211,11 @@ function WorldBuilder.build()
 	-- ===== Replace logic: NUCLEAR CLEAN, ALWAYS =====
 	-- The owner's place still held a baked legacy world (lamps, wavy
 	-- terrain rim, long grass) because the old version gate let it
-	-- survive. So: unless the existing folder is already V6, wipe
+	-- survive. So: unless the existing folder is already V7, wipe
 	-- ALL terrain and destroy the folder — whatever version it
 	-- claims to be — then build fresh.
 	local existing = Workspace:FindFirstChild("World")
-	if existing and existing:GetAttribute("BayVersion") == 6 then
+	if existing and existing:GetAttribute("BayVersion") == 7 then
 		return existing
 	end
 	Workspace.Terrain:Clear()
@@ -210,17 +223,40 @@ function WorldBuilder.build()
 		existing:Destroy()
 	end
 
-	-- ===== Terrain: three flat blocks ONLY (no balls — owner order) =====
+	-- ===== Terrain: WATER ONLY (V7) =====
+	-- Terrain material colours can't be controlled, and the old
+	-- sand/dirt terrain layers read pale and blue-washed — so the
+	-- ground itself is parts now (dirt tiles, below). Terrain keeps
+	-- only the sea: one flat water block (no balls — owner order).
+	-- Terrain:Clear() above still runs first, for the water and
+	-- any legacy terrain.
 	local terrain = Workspace.Terrain
 	terrain:FillBlock(CFrame.new(0, -9, -10), Vector3.new(880, 10, 880), Enum.Material.Water) -- top y -4
-	terrain:FillBlock(CFrame.new(0, -4.5, -10), Vector3.new(848, 5, 848), Enum.Material.Sand) -- top y -2
-	terrain:FillBlock(CFrame.new(0, -5, -10), Vector3.new(816, 10, 816), Enum.Material.Ground) -- dirt top y 0 (grass lives only on the plot lawns)
 
 	local world = Instance.new("Folder", Workspace)
 	world.Name = "World"
-	world:SetAttribute("BayVersion", 6)
+	world:SetAttribute("BayVersion", 7)
 	local m = Instance.new("Model", world)
 	m.Name = "HeroBay"
+
+	-- ===== GROUND: dirt tile parts (V7) =====
+	-- A 9x9 grid of 102-stud tiles (918 across, centred (0,-10)) so
+	-- the dirt runs under and past the cliff ring (outer face at
+	-- 418) with no water-level gap showing at the cliff base; the
+	-- tiles hidden inside the cliffs are wasted but invisible, and
+	-- the seal is guaranteed. Sand material tinted warm dirt brown
+	-- reads grainy like packed dirt (parts have no Ground
+	-- material). The per-tile shade variation is a fixed formula,
+	-- so every server builds the identical bay. Tile tops sit
+	-- exactly at y 0 — the height every plaza, path and plot
+	-- measurement was already computed against.
+	for tz = 0, 8 do
+		for tx = 0, 8 do
+			local shade = ((tx * 3 + tz * 5) % 3 - 1) * 6
+			local tileCol = Color3.fromRGB(136 + shade, 90 + shade, 56 + shade)
+			P(m, "GroundTile", Vector3.new(102, 0.6, 102), Vector3.new(-408 + tx * 102, -0.3, -418 + tz * 102), tileCol, Enum.Material.Sand)
+		end
+	end
 
 	-- ===== Plot1 marking (the live tycoon builds its own base on top) =====
 	disc(m, "PlotLawn", 155, 0.24, Vector3.new(0, 0, -20), LEAF, Enum.Material.Grass) -- top y 0.12
@@ -232,8 +268,9 @@ function WorldBuilder.build()
 	-- ===== CLIFF RING: crisp part cliffs are the wall =====
 	-- Smooth terrain rounded the V5 cliffs into wavy mounds, so the
 	-- ring is parts now: each side is a run of 40-stud segments, and
-	-- each segment is three stacked boxes — a dirt-brown Rock body,
-	-- a grey-brown Rock band, and a lighter dirt Rock cap. NO green
+	-- each segment is three stacked boxes — a rich warm-dirt Rock
+	-- body, a darker warm Rock band, and a lighter warm-dirt cap
+	-- (V7 colours, matched to the owner's dirt-cliff reference). NO green
 	-- on the walls at all. Depth 36 on centre lines x = +-400 and
 	-- z = 390 / -410 around island centre (0,-10), so the inner
 	-- face lands at 382 and every plot, path and the plaza stay
@@ -432,7 +469,7 @@ function WorldBuilder.build()
 	heroPlot(m, 0, 275, "HERO 4")
 
 	m.PrimaryPart = plazaOuter
-	print("[World] Hero Bay V6 built: 100+ stud dirt cliff walls, clean paved centre, bigger dirt bay, fountain battle arena, 4 house plots.")
+	print("[World] Hero Bay V7 built: 100+ stud rich dirt cliff walls, clean paved centre, bigger dirt bay, fountain battle arena, 4 house plots.")
 	return world
 end
 
