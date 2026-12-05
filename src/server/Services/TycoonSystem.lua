@@ -102,7 +102,14 @@ local rebirths = 0
 local beltSpeed = 8
 local spawnWait = 2.0
 local FLOOR_Y = {[1] = 1.4, [2] = 16.4, [3] = 31.4, [4] = 46.4}
-local BELT_X = -25
+-- V8: PlotBuilder can shift the whole base away from its build origin
+-- (0,0,-20) — Plot1 now sits at (0,0,-240). Derive the plot's offset
+-- from the foundation slab's real position so product spawning and
+-- the drop-tube threshold track the belts wherever the base sits.
+local slab = root:WaitForChild("Base"):WaitForChild("FoundationSlab")
+local OFF_X = slab.Position.X
+local OFF_Z = slab.Position.Z + 20
+local BELT_X = -25 + OFF_X
 local PRODUCT_Y = {}
 for f, y in pairs(FLOOR_Y) do PRODUCT_Y[f] = y + 2.5 end
 
@@ -214,7 +221,7 @@ local function spawnProduct(d)
 	local p = Instance.new("Part")
 	p.Name = "Product"
 	p.Size = Vector3.new(1.3, 1.3, 1.3)
-	p.Position = Vector3.new(BELT_X, PRODUCT_Y[d.floor], d.z)
+	p.Position = Vector3.new(BELT_X, PRODUCT_Y[d.floor], d.z + OFF_Z)
 	p.Color = COLORS[d.floor]
 	p.Material = Enum.Material.SmoothPlastic
 	p.Anchored = true
@@ -229,9 +236,9 @@ RunService.Heartbeat:Connect(function(dt)
 		local p = item.part
 		if not item.falling then
 			p.Position = p.Position + Vector3.new(0, 0, beltSpeed * dt)
-			if p.Position.Z >= 2 then
+			if p.Position.Z >= 2 + OFF_Z then
 				item.falling = true
-				p.Position = Vector3.new(BELT_X, p.Position.Y, 2)
+				p.Position = Vector3.new(BELT_X, p.Position.Y, 2 + OFF_Z)
 			end
 		else
 			p.Position = p.Position - Vector3.new(0, 26 * dt, 0)
