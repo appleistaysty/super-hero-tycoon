@@ -7,6 +7,10 @@
 -- (14.2) and Atmosphere Density (0.22) are now SET unconditionally —
 -- those two only — so colours read true. Sun rays and bloom stay
 -- mild polish (0.08 / 0.25, unchanged).
+-- V8: Atmosphere Color and Decay are set unconditionally too — the
+-- place's saved Atmosphere was pinkish and the only-if-missing
+-- creation values never overrode it; that was the pink wash over
+-- the dirt in the owner's editor and Play views.
 --
 -- Everything else that used to live here is CUT by owner order in V3:
 -- leaderstats Stars, collectible stars, bounce pads, speed pads and the
@@ -23,9 +27,11 @@ function WorldSystem.start()
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 	if not atmo then
 		atmo = Instance.new("Atmosphere", Lighting)
-		atmo.Color = Color3.fromRGB(242, 228, 198)
-		atmo.Decay = Color3.fromRGB(27, 32, 46)
 	end
+	-- V8: colour/decay set unconditionally — a saved pinkish
+	-- Atmosphere in the place was washing the dirt pale pink.
+	atmo.Color = Color3.fromRGB(205, 218, 235)
+	atmo.Decay = Color3.fromRGB(140, 160, 185)
 	atmo.Density = 0.22 -- V7: thinner air, set unconditionally — colours read true
 	if not Lighting:FindFirstChildOfClass("SunRaysEffect") then
 		local rays = Instance.new("SunRaysEffect", Lighting)
