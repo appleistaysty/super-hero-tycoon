@@ -1,13 +1,13 @@
 -- Main (server boot)
 -- Builds Building 1 (the live tycoon base) and the Hero Bay world,
--- puts a finished hero house on Buildings 2-4, then starts the
--- systems.
+-- then starts the systems. (V13: the decorative hero houses on
+-- Buildings 2-4 were removed on the owner's order — Building 1 is
+-- the only building.)
 
 local Workspace = game:GetService("Workspace")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local PlotBuilder = require(ServerScriptService.Classes.PlotBuilder)
-local BuildingBuilder = require(ServerScriptService.Classes.BuildingBuilder)
 local TycoonSystem = require(ServerScriptService.Services.TycoonSystem)
 local WorldBuilder = require(ServerScriptService.Classes.WorldBuilder)
 local WorldSystem = require(ServerScriptService.Services.WorldSystem)
@@ -50,22 +50,5 @@ end
 TycoonSystem.start(building1)
 WorldBuilder.build() -- no-ops if Workspace.World already exists (baked-in world)
 
--- Finished hero houses on the other three plots (visual models —
--- Building 1 is the only live tycoon for now). Bake-friendly and
--- add-only: a folder that already has a House is left exactly as
--- it is (BuildingBuilder guards the same way inside build()).
-local HOUSES = {
-	{ folder = "Building 2", cx = 230, cz = -10, accent = Color3.fromRGB(70, 200, 255), name = "HERO 2" },
-	{ folder = "Building 3", cx = -230, cz = -10, accent = Color3.fromRGB(143, 199, 162), name = "HERO 3" },
-	{ folder = "Building 4", cx = 0, cz = 220, accent = Color3.fromRGB(227, 145, 159), name = "HERO 4" },
-}
-for _, h in ipairs(HOUSES) do
-	local f = buildings:FindFirstChild(h.folder) or Instance.new("Folder", buildings)
-	f.Name = h.folder
-	if not f:FindFirstChild("House") then
-		BuildingBuilder.build(f, h.cx, h.cz, h.accent, h.name)
-	end
-end
-
 WorldSystem.start()
-print("[Tycoon] Building 1 + Hero Bay + houses built, all systems started. Press Play and start buying.")
+print("[Tycoon] Building 1 + Hero Bay built, all systems started. Press Play and start buying.")
