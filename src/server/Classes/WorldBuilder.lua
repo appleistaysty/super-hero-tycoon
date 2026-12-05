@@ -1,5 +1,27 @@
 -- WorldBuilder (ModuleScript): ServerScriptService > Classes > WorldBuilder
--- Builds HERO BAY V7: closed cliff walls, bigger bay.
+-- Builds HERO BAY V8: true-centre layout, creative dirt cliffs.
+--
+-- V8 changes, on the owner's orders after the V7 bake (the fight
+-- centre sat off-centre in the bay, the fountain monument was
+-- unwanted, the dirt washed out pale pink, and the walls were
+-- plain):
+--   - TRUE CENTRE: the fight centre (apron, plaza, arena) moves to
+--     C = (0,-10), the exact island centre, and the four plots sit
+--     symmetric at the compass points, 230 from C: Plot1 N (0,-240),
+--     HERO 2 E (230,-10), HERO 3 W (-230,-10), HERO 4 S (0,220).
+--     Plot1's tycoon base moves with its marking (PlotBuilder
+--     origin shift — see Main). Paths run apron-edge to plot-edge
+--     on all four compass lines; spawn sits on the south path.
+--   - CENTREPIECE REMOVED: the fountain pedestal, tiers and water
+--     ring are deleted. The arena centre is open floor — only the
+--     flat ring markings remain.
+--   - WALLS GET CREATIVITY + DEEPER DIRT: body (152,96,52), band
+--     (104,66,38), cap (178,128,78); two dark strata seams wrap
+--     every segment at 1/3 and 2/3 height; segment lengths
+--     alternate 36/44 for a width rhythm; grey boulders and dirt
+--     ledges dress the inner face. Apron warms to (160,146,126).
+--   - WorldSystem now forces the Atmosphere colour/decay too —
+--     the place's saved pinkish atmosphere was the pink wash.
 --
 -- V7 changes, on the owner's orders after the V6 playtest (the
 -- cliffs read pale grey-tan, not his reference's rich dirt brown,
@@ -46,13 +68,14 @@
 -- Carried over from V5:
 --   - STRIPPED SCOPE: no lamps, benches, trees, flower beds,
 --     hedges or braziers anywhere. No PointLights. The arena
---     centre is the tiered fountain (the block statue stays gone —
---     a real hero statue needs a real 3D mesh, not blocks).
+--     centre is OPEN (V8 removed the fountain; the block statue
+--     stays gone — a real hero statue needs a real 3D mesh, not
+--     blocks).
 --   - FOUR superhero house plots are marked out: Plot1 (the live
 --     tycoon, north) plus HERO 2 / 3 / 4: slab, lawn, gold frame,
 --     corner pillars with glowing orbs, name sign.
---   - A battle ARENA wraps the fountain: raised fight platform,
---     ring markings, low arc wall with four entry gaps facing the
+--   - A battle ARENA at the centre: raised fight platform, ring
+--     markings, low arc wall with four entry gaps facing the
 --     paths, entry steps.
 --   - CUT entirely: parkour/obby, collectible stars, lighthouse,
 --     pier, boats, beach clutter, clouds, the HERO BAY name board.
@@ -68,9 +91,9 @@
 -- Flicker rule: every overlay / trim sits at least 0.06 above its
 -- surface.
 --
--- Replace logic: a World folder already stamped BayVersion 7 is
+-- Replace logic: a World folder already stamped BayVersion 8 is
 -- returned untouched. Anything else: terrain is cleared and the
--- folder destroyed, then V7 is built fresh.
+-- folder destroyed, then V8 is built fresh.
 
 local WorldBuilder = {}
 
@@ -89,9 +112,11 @@ local SAND = Color3.fromRGB(232, 208, 160)
 local WOOD = Color3.fromRGB(120, 82, 48)
 local WOOD_DARK = Color3.fromRGB(74, 54, 36)
 local PATH_COL = Color3.fromRGB(52, 58, 74)
-local DIRT = Color3.fromRGB(148, 94, 55) -- V7: rich warm dirt (V6 read pale grey-tan)
-local ROCK_BAND = Color3.fromRGB(112, 76, 48) -- V7: darker warm band
-local DIRT_LIGHT = Color3.fromRGB(172, 122, 74) -- V7: lighter warm dirt cap
+local DIRT = Color3.fromRGB(152, 96, 52) -- V8: deeper dirt body (V7 still washed out)
+local ROCK_BAND = Color3.fromRGB(104, 66, 38) -- V8: deeper band
+local DIRT_LIGHT = Color3.fromRGB(178, 128, 78) -- V8: warm dirt cap
+local STRATA = Color3.fromRGB(92, 60, 34) -- V8: dark strata seams in the cliff faces
+local BOULDER = Color3.fromRGB(108, 102, 96) -- V8: grey rock outcrops on the inner face
 local DIRT_GROUND = Color3.fromRGB(136, 90, 56) -- V7: ground tile base (packed dirt)
 
 -- ===== Small builders =====
@@ -175,12 +200,18 @@ local function pathBetween(parent, ax, az, bx, bz, width)
 	end
 end
 
--- Marking for one future superhero house plot: lawn, foundation slab,
+-- Marking for one superhero house plot: lawn, foundation slab,
 -- gold frame, four corner pillars with glowing orbs, and a name sign.
--- Same 122x92 footprint as Plot1 so all four houses match.
-local function heroPlot(parent, cx, cz, label)
+-- ALL FOUR plots use this (V8) so every plot is dressed identically.
+-- withSlab = false drops the marking slab: Plot1 passes false because
+-- PlotBuilder's own FoundationSlab has the identical 122x92 footprint
+-- and top height (y 1) and would coincide with the marking slab
+-- exactly — PlotBuilder's slab serves as Plot1's slab instead.
+local function heroPlot(parent, cx, cz, label, withSlab)
 	P(parent, "PlotLawn", Vector3.new(134, 0.24, 104), Vector3.new(cx, 0, cz), LEAF, Enum.Material.Grass)
-	P(parent, "FoundationSlab", Vector3.new(122, 2, 92), Vector3.new(cx, 0, cz), GUNMETAL, Enum.Material.Metal)
+	if withSlab ~= false then
+		P(parent, "FoundationSlab", Vector3.new(122, 2, 92), Vector3.new(cx, 0, cz), GUNMETAL, Enum.Material.Metal)
+	end
 	-- gold frame on the lawn, ringing the slab
 	P(parent, "TrimN", Vector3.new(124.4, 0.24, 1.2), Vector3.new(cx, 0.36, cz - 46.6), GOLD, Enum.Material.Metal)
 	P(parent, "TrimS", Vector3.new(124.4, 0.24, 1.2), Vector3.new(cx, 0.36, cz + 46.6), GOLD, Enum.Material.Metal)
@@ -211,11 +242,11 @@ function WorldBuilder.build()
 	-- ===== Replace logic: NUCLEAR CLEAN, ALWAYS =====
 	-- The owner's place still held a baked legacy world (lamps, wavy
 	-- terrain rim, long grass) because the old version gate let it
-	-- survive. So: unless the existing folder is already V7, wipe
+	-- survive. So: unless the existing folder is already V8, wipe
 	-- ALL terrain and destroy the folder — whatever version it
 	-- claims to be — then build fresh.
 	local existing = Workspace:FindFirstChild("World")
-	if existing and existing:GetAttribute("BayVersion") == 7 then
+	if existing and existing:GetAttribute("BayVersion") == 8 then
 		return existing
 	end
 	Workspace.Terrain:Clear()
@@ -235,7 +266,7 @@ function WorldBuilder.build()
 
 	local world = Instance.new("Folder", Workspace)
 	world.Name = "World"
-	world:SetAttribute("BayVersion", 7)
+	world:SetAttribute("BayVersion", 8)
 	local m = Instance.new("Model", world)
 	m.Name = "HeroBay"
 
@@ -258,92 +289,139 @@ function WorldBuilder.build()
 		end
 	end
 
-	-- ===== Plot1 marking (the live tycoon builds its own base on top) =====
-	disc(m, "PlotLawn", 155, 0.24, Vector3.new(0, 0, -20), LEAF, Enum.Material.Grass) -- top y 0.12
-	P(m, "TrimNorth", Vector3.new(123.2, 0.24, 1.2), Vector3.new(0, 0.24, -66), GOLD, Enum.Material.Metal)
-	P(m, "TrimSouth", Vector3.new(123.2, 0.24, 1.2), Vector3.new(0, 0.24, 26), GOLD, Enum.Material.Metal)
-	P(m, "TrimWest", Vector3.new(1.2, 0.24, 90.8), Vector3.new(-61, 0.24, -20), GOLD, Enum.Material.Metal)
-	P(m, "TrimEast", Vector3.new(1.2, 0.24, 90.8), Vector3.new(61, 0.24, -20), GOLD, Enum.Material.Metal)
+	-- ===== Plot1 marking: REMOVED (V8) =====
+	-- Plot1 used to get a special round lawn-disc marking here,
+	-- which made it look different from the other three plots. All
+	-- four plots now share the identical heroPlot marking — HERO 1
+	-- is called with the other plots at the end of build().
 
 	-- ===== CLIFF RING: crisp part cliffs are the wall =====
 	-- Smooth terrain rounded the V5 cliffs into wavy mounds, so the
-	-- ring is parts now: each side is a run of 40-stud segments, and
-	-- each segment is three stacked boxes — a rich warm-dirt Rock
-	-- body, a darker warm Rock band, and a lighter warm-dirt cap
-	-- (V7 colours, matched to the owner's dirt-cliff reference). NO green
-	-- on the walls at all. Depth 36 on centre lines x = +-400 and
+	-- ring is parts now: each side is a run of segments whose
+	-- lengths ALTERNATE 36/44 (V8 width rhythm; pairs sum 80 and
+	-- the walks close each side EXACTLY — see cliffSide). Each
+	-- segment is
+	-- three stacked boxes — a deep-dirt Rock body, a darker Rock
+	-- band, and a warm-dirt cap (V8 colours) — plus two thin dark
+	-- STRATA seams (V8) at 1/3 and 2/3 of its height, 0.2 proud of
+	-- the face so they read as geological lines. NO green on the
+	-- walls at all. Depth 36 on centre lines x = +-400 and
 	-- z = 390 / -410 around island centre (0,-10), so the inner
 	-- face lands at 382 and every plot, path and the plaza stay
 	-- clear. Heights step deterministically between 100 and 132
 	-- (formula, never random), so every server builds the identical
 	-- bay — and the cliffs tower over everything inside, as ordered.
-	-- Segments overlap their neighbours by 2 studs and the layers
-	-- overlap by 1, so no two faces ever sit exactly coplanar.
+	-- ZERO OVERLAPS (owner's flicker order, V8): segments abut
+	-- exactly end-to-end, layers abut exactly, corners abut — no
+	-- coincident faces share an overlapping area anywhere in the
+	-- ring, so nothing can z-fight.
 	-- FULLY CLOSED ring: no gate, no gap, nothing outside but water.
-	local function cliffSegment(cx, cz, alongZ, h)
-		local function layer(cy, sy, color)
+	-- V8 dressing, inner face only: grey boulders embedded at
+	-- segments 4 and 12 of each side (~3 studs proud, at 55% of the
+	-- segment's height) and flat dirt ledges at segments 7 and 15
+	-- (70% height).
+	local function cliffSegment(cx, cz, alongZ, h, segLen, inwX, inwZ, segIdx)
+		local function layer(cy, sy, depth, color)
 			if alongZ then
-				P(m, "Cliff", Vector3.new(36, sy, 42), Vector3.new(cx, cy, cz), color, Enum.Material.Rock)
+				P(m, "Cliff", Vector3.new(depth, sy, segLen), Vector3.new(cx, cy, cz), color, Enum.Material.Rock)
 			else
-				P(m, "Cliff", Vector3.new(42, sy, 36), Vector3.new(cx, cy, cz), color, Enum.Material.Rock)
+				P(m, "Cliff", Vector3.new(segLen, sy, depth), Vector3.new(cx, cy, cz), color, Enum.Material.Rock)
 			end
 		end
-		layer((h - 11) / 2, h - 7, DIRT) -- dirt body: y -2 .. h-9
-		layer(h - 6.5, 7, ROCK_BAND) -- rock band: y h-10 .. h-3
-		layer(h - 2, 4, DIRT_LIGHT) -- dirt cap: y h-4 .. h
+		-- ZERO-OVERLAP stack: every box is exactly segLen long
+		-- (segments abut end-to-end) and the layers abut EXACTLY —
+		-- body top == band bottom (h-9), band top == cap bottom
+		-- (h-3). Strata are exactly segLen too; only their 0.2
+		-- face protrusion offsets their planes, which cannot fight.
+		layer((h - 11) / 2, h - 7, 36, DIRT) -- dirt body: y -2 .. h-9
+		layer(h - 6, 6, 36, ROCK_BAND) -- rock band: y h-9 .. h-3
+		layer(h - 1.5, 3, 36, DIRT_LIGHT) -- dirt cap: y h-3 .. h
+		layer(h / 3, 1.2, 36.4, STRATA) -- strata seam at 1/3 height
+		layer(2 * h / 3, 1.2, 36.4, STRATA) -- strata seam at 2/3 height
+		if segIdx == 4 or segIdx == 12 then
+			local bsize = alongZ and Vector3.new(6, 7, 10) or Vector3.new(10, 7, 6)
+			local b = P(m, "CliffBoulder", bsize, Vector3.new(cx + inwX * 18, h * 0.55, cz + inwZ * 18), BOULDER, Enum.Material.Rock)
+			b.Shape = Enum.PartType.Ball
+		end
+		if segIdx == 7 or segIdx == 15 then
+			local lsize = alongZ and Vector3.new(5, 1.5, 14) or Vector3.new(14, 1.5, 5)
+			P(m, "CliffLedge", lsize, Vector3.new(cx + inwX * 19.5, h * 0.7, cz + inwZ * 19.5), DIRT_LIGHT, Enum.Material.Rock)
+		end
 	end
 
-	-- sideIndex: 0 north, 1 south, 2 east, 3 west. Every side runs
-	-- the full 800 studs; corners overlap volumetrically (the four
-	-- corner height pairs all differ, so no cap faces coincide).
-	local function cliffSide(sideIndex, fixed, alongZ)
-		for seg = 0, 19 do
+	-- sideIndex: 0 north, 1 south, 2 east, 3 west. inwX/inwZ point
+	-- from the wall toward the island centre (the inner face).
+	-- ZERO-OVERLAP WALK: the N/S runs span the FULL outer width —
+	-- 836 studs = ten 36/44 pairs + a closing 36 — and the E/W
+	-- runs fit BETWEEN them: 764 studs (the 800 between N/S centre
+	-- lines minus the 36 N/S depth) = nine pairs + a closing 44,
+	-- starting on 44 so the alternation closes exactly. Corner
+	-- faces therefore ABUT: an E/W run's end face meets the N/S
+	-- run's inner face in one plane with no overlap, and the runs'
+	-- outer faces tile the corner plane the same way.
+	local function cliffSide(sideIndex, fixed, alongZ, inwX, inwZ, sideLen, startLen, startAt)
+		local cursor = startAt
+		local segLen = startLen
+		local seg = 0
+		while cursor < startAt + sideLen - 0.01 do
+			local centre = cursor + segLen / 2
 			local h = 100 + ((seg * 7 + sideIndex * 13) % 5) * 8
 			if alongZ then
-				cliffSegment(fixed, -390 + seg * 40, true, h)
+				cliffSegment(fixed, centre, true, h, segLen, inwX, inwZ, seg)
 			else
-				cliffSegment(-380 + seg * 40, fixed, false, h)
+				cliffSegment(centre, fixed, false, h, segLen, inwX, inwZ, seg)
 			end
+			cursor = cursor + segLen
+			segLen = (segLen == 36) and 44 or 36
+			seg = seg + 1
 		end
 	end
-	cliffSide(0, -410, false) -- north
-	cliffSide(1, 390, false) -- south
-	cliffSide(2, 400, true) -- east
-	cliffSide(3, -400, true) -- west
+	cliffSide(0, -410, false, 0, 1, 836, 36, -418) -- north: full outer width
+	cliffSide(1, 390, false, 0, -1, 836, 36, -418) -- south: full outer width
+	cliffSide(2, 400, true, -1, 0, 764, 44, -392) -- east: fits between N/S runs
+	cliffSide(3, -400, true, 1, 0, 764, 44, -392) -- west: fits between N/S runs
 
-	-- ===== PLAZA (centre (0, 95)) =====
-	local plazaOuter = disc(m, "Plaza", 100, 0.6, Vector3.new(0, 0, 95), SLATE, Enum.Material.Concrete) -- top y 0.3
-	disc(m, "PlazaInner", 76, 0.46, Vector3.new(0, 0.15, 95), PATH_COL, Enum.Material.Concrete) -- top y 0.38
+	-- ===== PLAZA at the island centre C = (0, -10) (V8) =====
+	-- The fight centre sits at the TRUE centre of the bay now, with
+	-- the four plots symmetric around it at the compass points. V8
+	-- also scales the whole centre up: outer disc dia 204, inner
+	-- dia 128, ring-path dia 148 — the 220-square apron frames them
+	-- with an 8-stud stone margin.
+	local CZ = -10
+	local plazaOuter = disc(m, "Plaza", 204, 0.6, Vector3.new(0, 0, CZ), SLATE, Enum.Material.Concrete) -- top y 0.3
+	disc(m, "PlazaInner", 128, 0.46, Vector3.new(0, 0.15, CZ), PATH_COL, Enum.Material.Concrete) -- top y 0.38
 	-- Ring path around the plaza centre + its gold edge line
-	disc(m, "PlazaRing", 84, 0.36, Vector3.new(0, 0.26, 95), SLATE, Enum.Material.Cobblestone) -- top y 0.44
-	disc(m, "PlazaRingTrim", 86.5, 0.12, Vector3.new(0, 0.35, 95), GOLD, Enum.Material.Metal) -- top y 0.41
+	disc(m, "PlazaRing", 148, 0.36, Vector3.new(0, 0.26, CZ), SLATE, Enum.Material.Cobblestone) -- top y 0.44
+	disc(m, "PlazaRingTrim", 150.5, 0.12, Vector3.new(0, 0.35, CZ), GOLD, Enum.Material.Metal) -- top y 0.41
 
 	-- ===== CENTRE APRON: clean paved blocks around the plaza =====
-	-- A 220x220 stone-paved square centred on the plaza (0,95): the
-	-- neat, clean centre for fights, like TSB. One big warm-grey
-	-- Concrete slab (top y 0.28 — a small step DOWN from the plaza
-	-- disc's 0.3 edge), a grid of darker seam strips every 20 studs
-	-- (tops 0.31) so it reads as large stone blocks, and a gold-soft
-	-- frame around the edge. Dirt begins only outside the apron.
-	-- Seam strips split around the plaza disc (r 50, top 0.3) so
-	-- nothing ever pokes through it.
-	P(m, "CentreApron", Vector3.new(220, 0.56, 220), Vector3.new(0, 0, 95), Color3.fromRGB(168, 164, 156), Enum.Material.Concrete) -- top y 0.28
+	-- A 220x220 stone-paved square centred on C: the neat, clean
+	-- centre for fights, like TSB. One big warm-stone Concrete slab
+	-- (top y 0.28 — a small step DOWN from the plaza disc's 0.3
+	-- edge), a grid of darker seam strips every 20 studs (tops
+	-- 0.31) so it reads as large stone blocks, and a gold-soft frame
+	-- around the edge. Dirt begins only outside the apron. Seam
+	-- strips split around the plaza discs (they now reach r 102 —
+	-- split radius 103) so nothing ever pokes through them. (V8:
+	-- slab warmed to (160,146,126) so the centre sits in the dirt
+	-- palette.)
+	P(m, "CentreApron", Vector3.new(220, 0.56, 220), Vector3.new(0, 0, CZ), Color3.fromRGB(160, 146, 126), Enum.Material.Concrete) -- top y 0.28
 	local SEAM_COL = Color3.fromRGB(120, 116, 110)
 	local function seamRun(horizontal, off)
 		local function strip(c, len)
 			if horizontal then
-				P(m, "ApronSeam", Vector3.new(len, 0.06, 0.8), Vector3.new(c, 0.28, 95 + off), SEAM_COL, Enum.Material.Concrete)
+				P(m, "ApronSeam", Vector3.new(len, 0.06, 0.8), Vector3.new(c, 0.28, CZ + off), SEAM_COL, Enum.Material.Concrete)
 			else
-				P(m, "ApronSeam", Vector3.new(0.8, 0.06, len), Vector3.new(off, 0.28, 95 + c), SEAM_COL, Enum.Material.Concrete)
+				P(m, "ApronSeam", Vector3.new(0.8, 0.06, len), Vector3.new(off, 0.28, CZ + c), SEAM_COL, Enum.Material.Concrete)
 			end
 		end
-		if math.abs(off) < 51 then
-			local hc = math.sqrt(51 * 51 - off * off)
-			local len = 110 - hc
+		if math.abs(off) < 103 then
+			local hc = math.sqrt(103 * 103 - off * off)
+			local len = 108.8 - hc -- ends ABUT the apron frame's inner face (108.8), never coplanar with its outer face
 			strip(-(hc + len / 2), len)
 			strip(hc + len / 2, len)
 		else
-			strip(0, 220)
+			strip(0, 217.6)
 		end
 	end
 	for off = -100, 100, 20 do
@@ -352,41 +430,43 @@ function WorldBuilder.build()
 	end
 	-- gold-soft frame around the apron edge (E/W sides fit between
 	-- the N/S sides so the corner tops never coincide)
-	P(m, "ApronFrame", Vector3.new(220, 0.12, 1.2), Vector3.new(0, 0.34, 95 - 109.4), GOLD_SOFT, Enum.Material.Metal)
-	P(m, "ApronFrame", Vector3.new(220, 0.12, 1.2), Vector3.new(0, 0.34, 95 + 109.4), GOLD_SOFT, Enum.Material.Metal)
-	P(m, "ApronFrame", Vector3.new(1.2, 0.12, 217.6), Vector3.new(-109.4, 0.34, 95), GOLD_SOFT, Enum.Material.Metal)
-	P(m, "ApronFrame", Vector3.new(1.2, 0.12, 217.6), Vector3.new(109.4, 0.34, 95), GOLD_SOFT, Enum.Material.Metal)
-	-- ===== BATTLE ARENA — a fight ring wrapping the fountain =====
-	-- Raised gunmetal platform (top y 0.9). Inside r 34 it swallows the
-	-- lower plaza discs; the fountain group rides FOUNTAIN_LIFT
-	-- (see below) so the pedestal stands on the platform, not the plaza.
-	disc(m, "ArenaPlatform", 68, 1.2, Vector3.new(0, 0.3, 95), GUNMETAL, Enum.Material.Metal) -- top y 0.9
-	-- Gold medallion ring ON the platform, ringing the pedestal
+	P(m, "ApronFrame", Vector3.new(220, 0.12, 1.2), Vector3.new(0, 0.34, CZ - 109.4), GOLD_SOFT, Enum.Material.Metal)
+	P(m, "ApronFrame", Vector3.new(220, 0.12, 1.2), Vector3.new(0, 0.34, CZ + 109.4), GOLD_SOFT, Enum.Material.Metal)
+	P(m, "ApronFrame", Vector3.new(1.2, 0.12, 217.6), Vector3.new(-109.4, 0.34, CZ), GOLD_SOFT, Enum.Material.Metal)
+	P(m, "ApronFrame", Vector3.new(1.2, 0.12, 217.6), Vector3.new(109.4, 0.34, CZ), GOLD_SOFT, Enum.Material.Metal)
+	-- ===== BATTLE ARENA — the fight ring at the true centre =====
+	-- Raised gunmetal platform, dia 112 (top y 0.9) — scaled up in
+	-- V8. Inside r 56 it swallows the lower plaza discs. The centre
+	-- is OPEN (V8 removed the fountain monument) — only the flat
+	-- floor markings below mark the middle.
+	disc(m, "ArenaPlatform", 112, 1.2, Vector3.new(0, 0.3, CZ), GUNMETAL, Enum.Material.Metal) -- top y 0.9
+	-- Gold medallion ring ON the platform: the flat centre marking
+	-- (the only centrepiece now — it is a marking, not a monument)
 	for i = 0, 17 do
 		local a = math.rad(i * 20)
-		local px = math.cos(a) * 30
-		local pz = 95 + math.sin(a) * 30
+		local px = math.cos(a) * 18
+		local pz = CZ + math.sin(a) * 18
 		local trim = P(m, "MedallionTrim", Vector3.new(2.6, 0.18, 0.95), Vector3.new(px, 0.97, pz), GOLD, Enum.Material.Metal)
 		trim.CFrame = CFrame.new(trim.Position) * CFrame.Angles(0, -a, 0)
 	end
 	-- Arena floor markings: gold + cyan dashed rings, diagonal ticks
 	for i = 0, 15 do
 		local a = math.rad(i * 22.5)
-		local gr = P(m, "ArenaGoldRing", Vector3.new(2.6, 0.13, 0.9), Vector3.new(math.cos(a) * 24, 0.965, 95 + math.sin(a) * 24), GOLD, Enum.Material.Metal)
+		local gr = P(m, "ArenaGoldRing", Vector3.new(2.6, 0.13, 0.9), Vector3.new(math.cos(a) * 40, 0.965, CZ + math.sin(a) * 40), GOLD, Enum.Material.Metal)
 		gr.CFrame = CFrame.new(gr.Position) * CFrame.Angles(0, -a, 0)
-		local cr = P(m, "ArenaCyanRing", Vector3.new(2.6, 0.1, 0.7), Vector3.new(math.cos(a) * 29, 0.95, 95 + math.sin(a) * 29), CYAN, Enum.Material.Neon)
+		local cr = P(m, "ArenaCyanRing", Vector3.new(2.6, 0.1, 0.7), Vector3.new(math.cos(a) * 49, 0.95, CZ + math.sin(a) * 49), CYAN, Enum.Material.Neon)
 		cr.CFrame = CFrame.new(cr.Position) * CFrame.Angles(0, -a, 0)
 	end
 	for i = 0, 3 do
 		local a = math.rad(45 + i * 90)
-		local line = P(m, "ArenaLine", Vector3.new(3.6, 0.1, 0.5), Vector3.new(math.cos(a) * 31.8, 0.95, 95 + math.sin(a) * 31.8), GOLD, Enum.Material.Metal)
+		local line = P(m, "ArenaLine", Vector3.new(3.6, 0.1, 0.5), Vector3.new(math.cos(a) * 52, 0.95, CZ + math.sin(a) * 52), GOLD, Enum.Material.Metal)
 		line.CFrame = CFrame.new(line.Position) * CFrame.Angles(0, -a, 0)
 	end
 
 	local spawn = Instance.new("SpawnLocation", m)
 	spawn.Name = "WorldSpawn"
-	spawn.Size = Vector3.new(14, 1, 14)
-	spawn.Position = Vector3.new(0, 0.6, 140)
+	spawn.Size = Vector3.new(12, 1, 12) -- 12 wide so its side faces sit BETWEEN the path borders (at x +-6.2..7.0), never coplanar with them
+	spawn.Position = Vector3.new(0, 0.6, 135) -- V8: just south of the apron, on the south path line
 	spawn.Color = CYAN
 	spawn.Material = Enum.Material.Neon
 	spawn.Transparency = 0.35
@@ -394,29 +474,20 @@ function WorldBuilder.build()
 	spawn.Neutral = true
 	spawn.Duration = 0
 
-	-- ===== Fountain pedestal: the arena's centre monument =====
-	-- The block statue that stood on this pedestal is removed on the
-	-- owner's order: a real hero statue needs a real 3D mesh, not
-	-- blocks. The tiered fountain stays as the centrepiece.
-	-- The fountain rides FOUNTAIN_LIFT above its old plaza heights:
-	-- the arena platform top (0.9) sits 0.46 above the plaza ring top
-	-- (0.44), and the pedestal stands on the platform.
-	local FOUNTAIN_LIFT = 0.46
-	-- Three marble tiers; a glass water ring sits on tier 1 around tier 2.
-	disc(m, "FountainTier1", 30, 1.2, Vector3.new(0, 1.04 + FOUNTAIN_LIFT, 95), CREAM, Enum.Material.Marble) -- top y 2.10
-	local water = disc(m, "FountainWater", 26, 0.2, Vector3.new(0, 1.64 + FOUNTAIN_LIFT, 95), CYAN, Enum.Material.Glass, 0.45) -- top y 2.20
-	water.CanCollide = false
-	disc(m, "FountainTier2", 22, 1.2, Vector3.new(0, 2.24 + FOUNTAIN_LIFT, 95), CREAM, Enum.Material.Marble) -- top y 3.30
-	disc(m, "FountainTier3", 15, 1.4, Vector3.new(0, 3.54 + FOUNTAIN_LIFT, 95), CREAM, Enum.Material.Marble) -- top y 4.70
+	-- ===== Arena centre: OPEN (V8) =====
+	-- The fountain pedestal that stood here (tiers + glass water
+	-- ring) is deleted on the owner's order — no monument at the
+	-- centre. The fight floor is open; only the flat medallion and
+	-- ring markings (above) mark the middle.
 	-- ===== Arena ring wall and entry steps =====
-	-- The wall rings the platform at r 35.5, standing on the plaza ring
-	-- (top 0.44). Four entry gaps face the four path targets; their
-	-- centre angles are computed from the targets themselves, so the
-	-- gaps always line up with the paths.
-	local gapTargets = {{0, 30}, {0, 275}, {260, -30}, {-260, -30}} -- Plot1, HERO 4, HERO 2, HERO 3
+	-- The wall rings the platform at r 58, standing on the plaza ring
+	-- (top 0.44). Four 20-wide entry gaps face the four plots on the
+	-- compass points; their centre angles are computed from the plot
+	-- positions themselves, so the gaps always line up with the paths.
+	local gapTargets = {{0, -240}, {230, -10}, {-230, -10}, {0, 220}} -- Plot1 N, HERO 2 E, HERO 3 W, HERO 4 S
 	local gapAngles = {}
 	for _, t in ipairs(gapTargets) do
-		table.insert(gapAngles, math.atan2(t[2] - 95, t[1]))
+		table.insert(gapAngles, math.atan2(t[2] - CZ, t[1]))
 	end
 	local function angDiff(a, b)
 		local d = (a - b) % (math.pi * 2)
@@ -424,7 +495,7 @@ function WorldBuilder.build()
 		if d < -math.pi then d = d + math.pi * 2 end
 		return d
 	end
-	local gapHalf = math.atan(7 / 35.5) -- ~14-stud opening at the wall
+	local gapHalf = math.atan(10 / 58) -- ~20-stud opening at the wall
 	for step = 0, 89 do
 		local a = math.rad(step * 4)
 		local inGap = false
@@ -435,8 +506,8 @@ function WorldBuilder.build()
 			end
 		end
 		if not inGap then
-			local wx = math.cos(a) * 35.5
-			local wz = 95 + math.sin(a) * 35.5
+			local wx = math.cos(a) * 58
+			local wz = CZ + math.sin(a) * 58
 			local yaw = math.pi / 2 - a -- box length runs along the tangent
 			local seg = P(m, "ArenaWall", Vector3.new(6, 2.6, 0.8), Vector3.new(wx, 1.74, wz), NAVY, Enum.Material.Metal)
 			seg.CFrame = CFrame.new(seg.Position) * CFrame.Angles(0, yaw, 0)
@@ -449,27 +520,35 @@ function WorldBuilder.build()
 	for _, g in ipairs(gapAngles) do
 		local dx, dz = math.cos(g), math.sin(g)
 		local yaw = math.pi / 2 - g
-		local s2 = P(m, "ArenaStep", Vector3.new(10, 0.46, 2.2), Vector3.new(dx * 35, 0.67, 95 + dz * 35), SLATE, Enum.Material.Concrete)
+		local s2 = P(m, "ArenaStep", Vector3.new(14, 0.46, 2.2), Vector3.new(dx * 57.1, 0.67, CZ + dz * 57.1), SLATE, Enum.Material.Concrete) -- inner face abuts the platform edge (r 56) exactly — no coplanar sliver over the platform top
 		s2.CFrame = CFrame.new(s2.Position) * CFrame.Angles(0, yaw, 0)
-		local s1 = P(m, "ArenaStep", Vector3.new(10, 0.21, 2.2), Vector3.new(dx * 37.2, 0.545, 95 + dz * 37.2), SLATE, Enum.Material.Concrete)
+		local s1 = P(m, "ArenaStep", Vector3.new(14, 0.21, 2.2), Vector3.new(dx * 59.2, 0.545, CZ + dz * 59.2), SLATE, Enum.Material.Concrete)
 		s1.CFrame = CFrame.new(s1.Position) * CFrame.Angles(0, yaw, 0)
 	end
-	-- ===== PATHS — apron edge to the outer house plots =====
-	-- Paths start at the apron boundary now (their gold borders and
+	-- ===== PATHS — apron edge to each plot's near edge (V8) =====
+	-- Paths start at the apron boundary (their gold borders and
 	-- seams ride at 0.37-0.40, above the apron's 0.28, so running
-	-- them under the apron would poke through). No Plot1 path: the
-	-- apron runs straight into Plot1's lawn.
-	pathBetween(m, 110, 42.1, 260, -30, 14) -- apron edge -> HERO 2 (east, diagonal)
-	pathBetween(m, -110, 42.1, -260, -30, 14) -- apron edge -> HERO 3 (west, diagonal)
-	pathBetween(m, 0, 205, 0, 275, 14) -- apron edge -> HERO 4 (south)
+	-- them under the apron would poke through) and run on the four
+	-- compass lines from C to each plot's foundation edge. The
+	-- Plot1 path stops just short of the HERO 1 sign, which stands
+	-- as a gateway across the path line at the plot's south edge.
+	pathBetween(m, 0, -120, 0, -184, 14) -- apron north edge -> Plot1 (north)
+	pathBetween(m, 110, -10, 169, -10, 14) -- apron east edge -> HERO 2 (east)
+	pathBetween(m, -110, -10, -169, -10, 14) -- apron west edge -> HERO 3 (west)
+	pathBetween(m, 0, 100, 0, 174, 14) -- apron south edge -> HERO 4 (south)
 
-	-- ===== The other three superhero house plots =====
-	heroPlot(m, 260, -30, "HERO 2")
-	heroPlot(m, -260, -30, "HERO 3")
-	heroPlot(m, 0, 275, "HERO 4")
+	-- ===== The four superhero house plots — IDENTICAL dress (V8) =====
+	-- All four use heroPlot: same lawn, slab, trim, pillars, sign.
+	-- Plot1 (HERO 1) drops the marking slab only: PlotBuilder's own
+	-- FoundationSlab has the identical footprint and top height and
+	-- would coincide with it exactly.
+	heroPlot(m, 0, -240, "HERO 1", false)
+	heroPlot(m, 230, -10, "HERO 2")
+	heroPlot(m, -230, -10, "HERO 3")
+	heroPlot(m, 0, 220, "HERO 4")
 
 	m.PrimaryPart = plazaOuter
-	print("[World] Hero Bay V7 built: 100+ stud rich dirt cliff walls, clean paved centre, bigger dirt bay, fountain battle arena, 4 house plots.")
+	print("[World] Hero Bay V8 built: true-centre arena (dia 112), 100+ stud creative dirt cliff walls, dirt bay, 4 identical compass plots.")
 	return world
 end
 
