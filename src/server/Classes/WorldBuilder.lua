@@ -1,11 +1,40 @@
 -- WorldBuilder (ModuleScript): ServerScriptService > Classes > WorldBuilder
--- Builds HERO BAY V9: true-centre layout, creative dirt cliffs,
--- glass dome.
+-- Builds HERO BAY V11: true-centre layout, creative dirt cliffs,
+-- glass dome, invisible containment shell, grass ground, open
+-- paved centre.
+--
+-- V11 changes, on the owner's orders after seeing V9/V10 from
+-- above:
+--   - PILLAR ORBS REMOVED: the glowing gold orbs on the plot
+--     corner pillars are deleted — the pillars stand plain.
+--   - ALL CENTRE CIRCLES REMOVED: the plaza disc stack (outer /
+--     inner / ring-path discs + gold ring trim) and the arena
+--     ring wall are deleted. The centre is now ONLY the square
+--     paved apron — a flat, open fight square.
+--   - GRASS ALL OVER THE MAP: the ground tiles turn grass green
+--     (Grass material, flat colour — decoration stays OFF, so no
+--     grass blades). The dirt cliffs stay dirt; only the ground
+--     changes.
+--
+-- V10 changes (spawn bug fix — the owner pressed Play and spawned
+-- ON TOP of the glass dome):
+--   - The V9 dome was a SOLID collidable ball, and the spawn point
+--     sits INSIDE that volume — Roblox depenetration ejected the
+--     character to the nearest outside surface: the top of the
+--     dome. The dome is now CanCollide FALSE — purely visual. Do
+--     NOT "fix" it back: ANY collidable volume containing the
+--     spawn point breaks spawning the same way.
+--   - Real containment is now an invisible SHELL with no volume
+--     anywhere near the ground or the spawn: a flat ceiling at
+--     y 150 over the whole map, plus four upper walls riding the
+--     cliff inner faces from y 88 to y 150. All gameplay space
+--     (y < 88) touches none of it.
 --
 -- V9 changes, on the owner's orders after the V8 bake:
 --   - GLASS DOME over the whole map: one giant Glass ball part
 --     centred on the island, upper hemisphere doming over the
---     cliffs (peak ~608) — CanCollide so it keeps players in.
+--     cliffs (peak ~608). (It shipped collidable; V10 made it
+--     visual-only and moved containment to a shell — see above.)
 --   - PLOT FOUNDATION SLABS REMOVED everywhere: the heroPlot
 --     markings keep lawn, gold trim, corner pillars and sign
 --     only. Plot1's base drops 0.88 in Main so its ground floor
@@ -88,12 +117,13 @@
 --     blocks).
 --   - FOUR superhero house plots are marked out: Plot1 (the live
 --     tycoon, north) plus HERO 2 / 3 / 4: lawn, gold frame,
---     corner pillars with glowing orbs, name sign. (V9 removed
---     the foundation slabs under all four.)
---   - A battle ARENA at the centre: flat plaza-stone fight
---     floor inside a low ring wall with four entry gaps facing
---     the paths. (V9 removed the raised platform and every
---     floor circle/marking.)
+--     corner pillars, name sign. (V9 removed the foundation
+--     slabs under all four; V11 removed the pillars' glowing
+--     orbs.)
+--   - The CENTRE is an open paved square (the apron) — the
+--     fight ground. (V9 removed the raised platform and floor
+--     markings; V11 removed the plaza discs and the arena ring
+--     wall too.)
 --   - CUT entirely: parkour/obby, collectible stars, lighthouse,
 --     pier, boats, beach clutter, clouds, the HERO BAY name board.
 --
@@ -108,9 +138,9 @@
 -- Flicker rule: every overlay / trim sits at least 0.06 above its
 -- surface.
 --
--- Replace logic: a World folder already stamped BayVersion 9 is
+-- Replace logic: a World folder already stamped BayVersion 11 is
 -- returned untouched. Anything else: terrain is cleared and the
--- folder destroyed, then V9 is built fresh.
+-- folder destroyed, then V11 is built fresh.
 
 local WorldBuilder = {}
 
@@ -128,13 +158,12 @@ local LEAF_DARK = Color3.fromRGB(38, 94, 54)
 local SAND = Color3.fromRGB(232, 208, 160)
 local WOOD = Color3.fromRGB(120, 82, 48)
 local WOOD_DARK = Color3.fromRGB(74, 54, 36)
-local PATH_COL = Color3.fromRGB(52, 58, 74)
 local DIRT = Color3.fromRGB(152, 96, 52) -- V8: deeper dirt body (V7 still washed out)
 local ROCK_BAND = Color3.fromRGB(104, 66, 38) -- V8: deeper band
 local DIRT_LIGHT = Color3.fromRGB(178, 128, 78) -- V8: warm dirt cap
 local STRATA = Color3.fromRGB(92, 60, 34) -- V8: dark strata seams in the cliff faces
 local BOULDER = Color3.fromRGB(108, 102, 96) -- V8: grey rock outcrops on the inner face
-local DIRT_GROUND = Color3.fromRGB(136, 90, 56) -- V7: ground tile base (packed dirt)
+local GRASS_GROUND = Color3.fromRGB(107, 172, 82) -- V11: ground tile base (grass green; tiles shade it per-tile below)
 
 -- ===== Small builders =====
 local function P(parent, name, size, pos, color, mat, trans)
@@ -153,16 +182,8 @@ local function P(parent, name, size, pos, color, mat, trans)
 	return p
 end
 
--- Flat cylinder (disc) lying on the ground: cylinder axis is Y once rotated.
-local function disc(parent, name, dia, thick, pos, color, mat, trans)
-	local p = P(parent, name, Vector3.new(thick, dia, dia), pos, color, mat, trans)
-	p.Shape = Enum.PartType.Cylinder
-	p.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
-	return p
-end
-
 -- Standing cylinder (pole / trunk / tower): a Cylinder part's length runs
--- along its local X, so rotate Z 90° to stand it upright, same trick as disc().
+-- along its local X, so rotate Z 90° to stand it upright.
 local function pole(parent, name, dia, height, pos, color, mat, trans)
 	local p = P(parent, name, Vector3.new(height, dia, dia), pos, color, mat, trans)
 	p.Shape = Enum.PartType.Cylinder
@@ -218,7 +239,8 @@ local function pathBetween(parent, ax, az, bx, bz, width)
 end
 
 -- Marking for one superhero house plot: lawn, gold frame, four
--- corner pillars with glowing orbs, and a name sign.
+-- corner pillars, and a name sign. (V11: the pillars' glowing
+-- orbs are removed — the pillars stand plain.)
 -- ALL FOUR plots use this so every plot is dressed identically.
 -- V9: NO foundation slab under any plot (owner's order — the
 -- slabs came off the map). Plot1's tycoon base sits directly on
@@ -231,12 +253,10 @@ local function heroPlot(parent, cx, cz, label)
 	P(parent, "TrimS", Vector3.new(124.4, 0.24, 1.2), Vector3.new(cx, 0.36, cz + 46.6), GOLD, Enum.Material.Metal)
 	P(parent, "TrimW", Vector3.new(1.2, 0.24, 94.4), Vector3.new(cx - 61.6, 0.36, cz), GOLD, Enum.Material.Metal)
 	P(parent, "TrimE", Vector3.new(1.2, 0.24, 94.4), Vector3.new(cx + 61.6, 0.36, cz), GOLD, Enum.Material.Metal)
-	-- corner pillars with glowing orbs
+	-- corner pillars (V11: plain posts — the glowing orbs are gone)
 	for _, px in ipairs({-56, 56}) do
 		for _, pz in ipairs({-41, 41}) do
 			pole(parent, "CornerPillar", 1.6, 7, Vector3.new(cx + px, 4.5, cz + pz), GUNMETAL, Enum.Material.Metal)
-			local orb = ball(parent, "PillarOrb", Vector3.new(1.8, 1.8, 1.8), Vector3.new(cx + px, 8.9, cz + pz), GOLD, Enum.Material.Neon)
-			orb.CanCollide = false
 		end
 	end
 	-- name sign on the south edge, facing the approaching player
@@ -256,11 +276,11 @@ function WorldBuilder.build()
 	-- ===== Replace logic: NUCLEAR CLEAN, ALWAYS =====
 	-- The owner's place still held a baked legacy world (lamps, wavy
 	-- terrain rim, long grass) because the old version gate let it
-	-- survive. So: unless the existing folder is already V9, wipe
+	-- survive. So: unless the existing folder is already V11, wipe
 	-- ALL terrain and destroy the folder — whatever version it
 	-- claims to be — then build fresh.
 	local existing = Workspace:FindFirstChild("World")
-	if existing and existing:GetAttribute("BayVersion") == 9 then
+	if existing and existing:GetAttribute("BayVersion") == 11 then
 		return existing
 	end
 	Workspace.Terrain:Clear()
@@ -271,7 +291,7 @@ function WorldBuilder.build()
 	-- ===== Terrain: WATER ONLY (V7) =====
 	-- Terrain material colours can't be controlled, and the old
 	-- sand/dirt terrain layers read pale and blue-washed — so the
-	-- ground itself is parts now (dirt tiles, below). Terrain keeps
+	-- ground itself is parts now (grass tiles, below). Terrain keeps
 	-- only the sea: one flat water block (no balls — owner order).
 	-- Terrain:Clear() above still runs first, for the water and
 	-- any legacy terrain.
@@ -280,26 +300,27 @@ function WorldBuilder.build()
 
 	local world = Instance.new("Folder", Workspace)
 	world.Name = "World"
-	world:SetAttribute("BayVersion", 9)
+	world:SetAttribute("BayVersion", 11)
 	local m = Instance.new("Model", world)
 	m.Name = "HeroBay"
 
-	-- ===== GROUND: dirt tile parts (V7) =====
+	-- ===== GROUND: grass tile parts (V7 parts, V11 grass) =====
 	-- A 9x9 grid of 102-stud tiles (918 across, centred (0,-10)) so
-	-- the dirt runs under and past the cliff ring (outer face at
+	-- the grass runs under and past the cliff ring (outer face at
 	-- 418) with no water-level gap showing at the cliff base; the
 	-- tiles hidden inside the cliffs are wasted but invisible, and
-	-- the seal is guaranteed. Sand material tinted warm dirt brown
-	-- reads grainy like packed dirt (parts have no Ground
-	-- material). The per-tile shade variation is a fixed formula,
-	-- so every server builds the identical bay. Tile tops sit
-	-- exactly at y 0 — the height every plaza, path and plot
-	-- measurement was already computed against.
+	-- the seal is guaranteed. Grass material in a green base —
+	-- flat coloured ground only: Terrain.Decoration stays OFF
+	-- (forced at the top of build()), so no grass blades ever
+	-- grow. The per-tile shade variation is a fixed formula
+	-- (±6 per channel), so every server builds the identical bay.
+	-- Tile tops sit exactly at y 0 — the height every centre, path
+	-- and plot measurement was already computed against.
 	for tz = 0, 8 do
 		for tx = 0, 8 do
 			local shade = ((tx * 3 + tz * 5) % 3 - 1) * 6
-			local tileCol = Color3.fromRGB(136 + shade, 90 + shade, 56 + shade)
-			P(m, "GroundTile", Vector3.new(102, 0.6, 102), Vector3.new(-408 + tx * 102, -0.3, -418 + tz * 102), tileCol, Enum.Material.Sand)
+			local tileCol = Color3.fromRGB(GRASS_GROUND.R * 255 + shade, GRASS_GROUND.G * 255 + shade, GRASS_GROUND.B * 255 + shade)
+			P(m, "GroundTile", Vector3.new(102, 0.6, 102), Vector3.new(-408 + tx * 102, -0.3, -418 + tz * 102), tileCol, Enum.Material.Grass)
 		end
 	end
 
@@ -321,7 +342,7 @@ function WorldBuilder.build()
 	-- the face so they read as geological lines. NO green on the
 	-- walls at all. Depth 36 on centre lines x = +-400 and
 	-- z = 390 / -410 around island centre (0,-10), so the inner
-	-- face lands at 382 and every plot, path and the plaza stay
+	-- face lands at 382 and every plot, path and the centre stay
 	-- clear. Heights step deterministically between 100 and 132
 	-- (formula, never random), so every server builds the identical
 	-- bay — and the cliffs tower over everything inside, as ordered.
@@ -395,47 +416,33 @@ function WorldBuilder.build()
 	cliffSide(2, 400, true, -1, 0, 764, 44, -392) -- east: fits between N/S runs
 	cliffSide(3, -400, true, 1, 0, 764, 44, -392) -- west: fits between N/S runs
 
-	-- ===== PLAZA at the island centre C = (0, -10) (V8) =====
-	-- The fight centre sits at the TRUE centre of the bay now, with
-	-- the four plots symmetric around it at the compass points. V8
-	-- also scales the whole centre up: outer disc dia 204, inner
-	-- dia 128, ring-path dia 148 — the 220-square apron frames them
-	-- with an 8-stud stone margin.
+	-- ===== CENTRE at the island centre C = (0, -10) =====
+	-- The fight centre sits at the TRUE centre of the bay, with
+	-- the four plots symmetric around it at the compass points.
+	-- V11: the centre is ONLY the square apron below — the plaza
+	-- disc stack (outer / inner / ring-path discs + gold ring
+	-- trim) is deleted, so the paved square is the whole centre.
 	local CZ = -10
-	local plazaOuter = disc(m, "Plaza", 204, 0.6, Vector3.new(0, 0, CZ), SLATE, Enum.Material.Concrete) -- top y 0.3
-	disc(m, "PlazaInner", 128, 0.46, Vector3.new(0, 0.15, CZ), PATH_COL, Enum.Material.Concrete) -- top y 0.38
-	-- Ring path around the plaza centre + its gold edge line
-	disc(m, "PlazaRing", 148, 0.36, Vector3.new(0, 0.26, CZ), SLATE, Enum.Material.Cobblestone) -- top y 0.44
-	disc(m, "PlazaRingTrim", 150.5, 0.12, Vector3.new(0, 0.35, CZ), GOLD, Enum.Material.Metal) -- top y 0.41
 
-	-- ===== CENTRE APRON: clean paved blocks around the plaza =====
+	-- ===== CENTRE APRON: the paved fight square =====
 	-- A 220x220 stone-paved square centred on C: the neat, clean
 	-- centre for fights, like TSB. One big warm-stone Concrete slab
-	-- (top y 0.28 — a small step DOWN from the plaza disc's 0.3
-	-- edge), a grid of darker seam strips every 20 studs (tops
-	-- 0.31) so it reads as large stone blocks, and a gold-soft frame
-	-- around the edge. Dirt begins only outside the apron. Seam
-	-- strips split around the plaza discs (they now reach r 102 —
-	-- split radius 103) so nothing ever pokes through them. (V8:
-	-- slab warmed to (160,146,126) so the centre sits in the dirt
-	-- palette.)
-	P(m, "CentreApron", Vector3.new(220, 0.56, 220), Vector3.new(0, 0, CZ), Color3.fromRGB(160, 146, 126), Enum.Material.Concrete) -- top y 0.28
+	-- (top y 0.28), a grid of darker seam strips every 20 studs
+	-- (tops 0.31) so it reads as large stone blocks, and a
+	-- gold-soft frame around the edge. Grass begins only outside
+	-- the apron. (V8: slab warmed to (160,146,126) so the centre
+	-- sits in the dirt palette.)
+	local apron = P(m, "CentreApron", Vector3.new(220, 0.56, 220), Vector3.new(0, 0, CZ), Color3.fromRGB(160, 146, 126), Enum.Material.Concrete) -- top y 0.28
 	local SEAM_COL = Color3.fromRGB(120, 116, 110)
+	-- Seam strips run straight across the whole apron (V11: the
+	-- plaza discs they used to split around are gone). Strip ends
+	-- ABUT the apron frame's inner face (108.8), never coplanar
+	-- with its outer face.
 	local function seamRun(horizontal, off)
-		local function strip(c, len)
-			if horizontal then
-				P(m, "ApronSeam", Vector3.new(len, 0.06, 0.8), Vector3.new(c, 0.28, CZ + off), SEAM_COL, Enum.Material.Concrete)
-			else
-				P(m, "ApronSeam", Vector3.new(0.8, 0.06, len), Vector3.new(off, 0.28, CZ + c), SEAM_COL, Enum.Material.Concrete)
-			end
-		end
-		if math.abs(off) < 103 then
-			local hc = math.sqrt(103 * 103 - off * off)
-			local len = 108.8 - hc -- ends ABUT the apron frame's inner face (108.8), never coplanar with its outer face
-			strip(-(hc + len / 2), len)
-			strip(hc + len / 2, len)
+		if horizontal then
+			P(m, "ApronSeam", Vector3.new(217.6, 0.06, 0.8), Vector3.new(0, 0.28, CZ + off), SEAM_COL, Enum.Material.Concrete)
 		else
-			strip(0, 217.6)
+			P(m, "ApronSeam", Vector3.new(0.8, 0.06, 217.6), Vector3.new(off, 0.28, CZ), SEAM_COL, Enum.Material.Concrete)
 		end
 	end
 	for off = -100, 100, 20 do
@@ -448,12 +455,12 @@ function WorldBuilder.build()
 	P(m, "ApronFrame", Vector3.new(220, 0.12, 1.2), Vector3.new(0, 0.34, CZ + 109.4), GOLD_SOFT, Enum.Material.Metal)
 	P(m, "ApronFrame", Vector3.new(1.2, 0.12, 217.6), Vector3.new(-109.4, 0.34, CZ), GOLD_SOFT, Enum.Material.Metal)
 	P(m, "ApronFrame", Vector3.new(1.2, 0.12, 217.6), Vector3.new(109.4, 0.34, CZ), GOLD_SOFT, Enum.Material.Metal)
-	-- ===== BATTLE ARENA — the fight ring at the true centre =====
-	-- V9: the raised platform and EVERY floor circle are deleted
-	-- on the owner's order — no platform disc, no gold/cyan rings,
-	-- no diagonal ticks, no medallion. The fight floor is the flat
-	-- plaza stone itself (the discs above), clean like TSB. Only
-	-- the ring wall below encloses it.
+	-- ===== CENTRE: OPEN PAVED SQUARE =====
+	-- No monument, no platform, no floor circles, no ring wall
+	-- (V8 removed the fountain; V9 removed the platform and the
+	-- markings; V11 removed the plaza discs and the arena ring
+	-- wall). The fight ground is the flat apron square, open end
+	-- to end.
 
 	local spawn = Instance.new("SpawnLocation", m)
 	spawn.Name = "WorldSpawn"
@@ -466,50 +473,6 @@ function WorldBuilder.build()
 	spawn.Neutral = true
 	spawn.Duration = 0
 
-	-- ===== Arena centre: OPEN =====
-	-- No monument, no platform, no floor circles (V8 removed the
-	-- fountain; V9 removed the platform and markings). The fight
-	-- floor is the flat plaza stone, open end to end.
-	-- ===== Arena ring wall =====
-	-- The wall rings the fight floor at r 58, standing on the plaza
-	-- ring (top 0.44). Four 20-wide entry gaps face the four plots
-	-- on the compass points; their centre angles are computed from
-	-- the plot positions themselves, so the gaps always line up
-	-- with the paths. With the platform gone (V9) the gaps meet
-	-- the plaza floor at ground level — no steps.
-	local gapTargets = {{0, -240}, {230, -10}, {-230, -10}, {0, 220}} -- Plot1 N, HERO 2 E, HERO 3 W, HERO 4 S
-	local gapAngles = {}
-	for _, t in ipairs(gapTargets) do
-		table.insert(gapAngles, math.atan2(t[2] - CZ, t[1]))
-	end
-	local function angDiff(a, b)
-		local d = (a - b) % (math.pi * 2)
-		if d > math.pi then d = d - math.pi * 2 end
-		if d < -math.pi then d = d + math.pi * 2 end
-		return d
-	end
-	local gapHalf = math.atan(10 / 58) -- ~20-stud opening at the wall
-	for step = 0, 89 do
-		local a = math.rad(step * 4)
-		local inGap = false
-		for _, g in ipairs(gapAngles) do
-			if math.abs(angDiff(a, g)) < gapHalf then
-				inGap = true
-				break
-			end
-		end
-		if not inGap then
-			local wx = math.cos(a) * 58
-			local wz = CZ + math.sin(a) * 58
-			local yaw = math.pi / 2 - a -- box length runs along the tangent
-			local seg = P(m, "ArenaWall", Vector3.new(6, 2.6, 0.8), Vector3.new(wx, 1.74, wz), NAVY, Enum.Material.Metal)
-			seg.CFrame = CFrame.new(seg.Position) * CFrame.Angles(0, yaw, 0)
-			local trim = P(m, "ArenaWallTrim", Vector3.new(6, 0.3, 0.95), Vector3.new(wx, 3.19, wz), GOLD, Enum.Material.Metal)
-			trim.CFrame = CFrame.new(trim.Position) * CFrame.Angles(0, yaw, 0)
-		end
-	end
-	-- (V9: the entry steps are deleted with the platform — the
-	-- gaps open straight onto the plaza floor.)
 	-- ===== PATHS — apron edge to each plot's near edge (V8) =====
 	-- Paths start at the apron boundary (their gold borders and
 	-- seams ride at 0.37-0.40, above the apron's 0.28, so running
@@ -531,21 +494,55 @@ function WorldBuilder.build()
 	heroPlot(m, -230, -10, "HERO 3")
 	heroPlot(m, 0, 220, "HERO 4")
 
-	-- ===== GLASS DOME over the whole map (V9) =====
+	-- ===== GLASS DOME over the whole map (V9, collision V10) =====
 	-- One giant Glass ball centred on the island at y -2: the
 	-- lower hemisphere sinks below the water, the upper hemisphere
 	-- domes over the bay — radius 610 clears the cliff corners
-	-- (diagonal ~598) and the peak reaches ~608. CanCollide keeps
-	-- players in; CanQuery/CanTouch off so it never interferes
-	-- with clicks or touch. Built here like everything else, so
-	-- the version wipe removes and rebuilds it with the world.
+	-- (diagonal ~598) and the peak reaches ~608. Built here like
+	-- everything else, so the version wipe removes and rebuilds
+	-- it with the world.
+	-- CanCollide is FALSE — the dome is purely visual (V10). It
+	-- shipped collidable in V9 and the owner spawned ON TOP of
+	-- it: the spawn point sits inside this solid volume, so
+	-- Roblox depenetration ejected his character to the nearest
+	-- outside surface — the dome's peak. ANY collidable volume
+	-- containing the spawn point breaks spawning the same way,
+	-- so containment lives in the shell below, never in a volume
+	-- that wraps the ground. CanQuery/CanTouch off so it never
+	-- interferes with clicks or touch either.
 	local dome = ball(m, "GlassDome", Vector3.new(1220, 1220, 1220), Vector3.new(0, -2, -10), Color3.fromRGB(200, 225, 255), Enum.Material.Glass, 0.82)
-	dome.CanCollide = true
+	dome.CanCollide = false
 	dome.CanQuery = false
 	dome.CanTouch = false
 
-	m.PrimaryPart = plazaOuter
-	print("[World] Hero Bay V9 built: glass dome over the bay, true-centre arena (flat plaza floor, ring wall r 58), 100+ stud creative dirt cliff walls, dirt bay, 4 identical compass plots (no foundation slabs).")
+	-- ===== CONTAINMENT SHELL (V10) =====
+	-- Invisible walls + ceiling that actually keep players in,
+	-- placed so they contain NO volume anywhere near the ground
+	-- or the spawn (0, 0.6, 135): every part lives at y 88 or
+	-- above, and all gameplay space is below that. The ceiling
+	-- (y 150, just above the tallest cliff at 132) stops flight
+	-- out of the bay; the four upper walls ride 1 stud inside
+	-- the cliff inner faces (x ±382, z 372 / -392) from y 88 to
+	-- the ceiling, sealing the band between the cliff tops
+	-- (100–132) and the lid — a player climbing a cliff face
+	-- meets the invisible wall at y 88. Fully transparent,
+	-- CanQuery/CanTouch off; collision is their only job.
+	local shell = Instance.new("Model", m)
+	shell.Name = "Containment"
+	local function shellPart(name, size, pos)
+		local p = P(shell, name, size, pos, Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, 1)
+		p.CanQuery = false
+		p.CanTouch = false
+		return p
+	end
+	shellPart("Ceiling", Vector3.new(1700, 4, 1700), Vector3.new(0, 150, -10))
+	shellPart("WallEast", Vector3.new(2, 62, 800), Vector3.new(381, 119, -10))
+	shellPart("WallWest", Vector3.new(2, 62, 800), Vector3.new(-381, 119, -10))
+	shellPart("WallSouth", Vector3.new(800, 62, 2), Vector3.new(0, 119, 371))
+	shellPart("WallNorth", Vector3.new(800, 62, 2), Vector3.new(0, 119, -391))
+
+	m.PrimaryPart = apron
+	print("[World] Hero Bay V11 built: visual-only glass dome + invisible containment shell (spawn depenetration fixed), open paved centre square (apron only — plaza discs and arena ring wall removed), 100+ stud creative dirt cliff walls, grass bay, 4 identical compass plots (no foundation slabs, plain pillars).")
 	return world
 end
 
