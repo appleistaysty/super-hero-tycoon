@@ -1,7 +1,16 @@
 -- WorldBuilder (ModuleScript): ServerScriptService > Classes > WorldBuilder
--- Builds HERO BAY V11: true-centre layout, creative dirt cliffs,
+-- Builds HERO BAY V12: true-centre layout, creative dirt cliffs,
 -- glass dome, invisible containment shell, grass ground, open
--- paved centre.
+-- paved centre, plot signs facing the centre.
+--
+-- V12 changes (buildings phase):
+--   - SIGN FIX: each plot's name sign now stands on the lawn
+--     edge that FACES the map centre (0,-10) — the side its
+--     path arrives from — rotated so the text reads correctly
+--     for a player walking in. It used to sit on the geometric
+--     south edge of every plot, which put it on the FAR side
+--     for HERO 2 / 3 / 4. (The houses for plots 2-4 themselves
+--     live in BuildingBuilder, wired up by Main.)
 --
 -- V11 changes, on the owner's orders after seeing V9/V10 from
 -- above:
@@ -138,9 +147,9 @@
 -- Flicker rule: every overlay / trim sits at least 0.06 above its
 -- surface.
 --
--- Replace logic: a World folder already stamped BayVersion 11 is
+-- Replace logic: a World folder already stamped BayVersion 12 is
 -- returned untouched. Anything else: terrain is cleared and the
--- folder destroyed, then V11 is built fresh.
+-- folder destroyed, then V12 is built fresh.
 
 local WorldBuilder = {}
 
@@ -259,10 +268,28 @@ local function heroPlot(parent, cx, cz, label)
 			pole(parent, "CornerPillar", 1.6, 7, Vector3.new(cx + px, 4.5, cz + pz), GUNMETAL, Enum.Material.Metal)
 		end
 	end
-	-- name sign on the south edge, facing the approaching player
-	sign(parent, "PlotSign", Vector3.new(16, 2.6, 0.4), Vector3.new(cx, 3.4, cz + 53.5), label, GOLD)
-	P(parent, "SignPost", Vector3.new(0.5, 3.4, 0.5), Vector3.new(cx - 6.5, 1.7, cz + 53.5), GUNMETAL, Enum.Material.Metal)
-	P(parent, "SignPost", Vector3.new(0.5, 3.4, 0.5), Vector3.new(cx + 6.5, 1.7, cz + 53.5), GUNMETAL, Enum.Material.Metal)
+	-- name sign on the lawn edge that FACES the map centre
+	-- (0,-10) — the side the plot's path arrives from — with the
+	-- board yawed so its text reads correctly for a player
+	-- walking in from the centre. (V12 fix: the sign used to sit
+	-- on the geometric south edge of every plot, which put it on
+	-- the far side for HERO 2 / 3 / 4.) A Y-rotation by yaw sends
+	-- the board's local +Z to (sin yaw, 0, cos yaw); pointing +Z
+	-- at the centre keeps the sign() helper's Back-face SurfaceGui
+	-- readable from the centre side on all four plots. The sign
+	-- stands 1.5 studs beyond the lawn edge on the centre side:
+	-- the z-edges sit 53.5 from the plot centre, the x-edges 68.5
+	-- (the lawn is 134 wide x 104 deep).
+	local dx, dz = 0 - cx, -10 - cz
+	local yaw = math.atan2(dx, dz)
+	local ux, uz = math.sin(yaw), math.cos(yaw)
+	local px, pz = uz, -ux -- perpendicular to the facing direction, for the two posts
+	local edgeDist = (math.abs(uz) >= math.abs(ux)) and 53.5 or 68.5
+	local sx, sz = cx + ux * edgeDist, cz + uz * edgeDist
+	local board = sign(parent, "PlotSign", Vector3.new(16, 2.6, 0.4), Vector3.new(sx, 3.4, sz), label, GOLD)
+	board.CFrame = CFrame.new(board.Position) * CFrame.Angles(0, yaw, 0)
+	P(parent, "SignPost", Vector3.new(0.5, 3.4, 0.5), Vector3.new(sx - px * 6.5, 1.7, sz - pz * 6.5), GUNMETAL, Enum.Material.Metal)
+	P(parent, "SignPost", Vector3.new(0.5, 3.4, 0.5), Vector3.new(sx + px * 6.5, 1.7, sz + pz * 6.5), GUNMETAL, Enum.Material.Metal)
 end
 
 function WorldBuilder.build()
@@ -276,11 +303,11 @@ function WorldBuilder.build()
 	-- ===== Replace logic: NUCLEAR CLEAN, ALWAYS =====
 	-- The owner's place still held a baked legacy world (lamps, wavy
 	-- terrain rim, long grass) because the old version gate let it
-	-- survive. So: unless the existing folder is already V11, wipe
+	-- survive. So: unless the existing folder is already V12, wipe
 	-- ALL terrain and destroy the folder — whatever version it
 	-- claims to be — then build fresh.
 	local existing = Workspace:FindFirstChild("World")
-	if existing and existing:GetAttribute("BayVersion") == 11 then
+	if existing and existing:GetAttribute("BayVersion") == 12 then
 		return existing
 	end
 	Workspace.Terrain:Clear()
@@ -300,7 +327,7 @@ function WorldBuilder.build()
 
 	local world = Instance.new("Folder", Workspace)
 	world.Name = "World"
-	world:SetAttribute("BayVersion", 11)
+	world:SetAttribute("BayVersion", 12)
 	local m = Instance.new("Model", world)
 	m.Name = "HeroBay"
 
@@ -542,7 +569,7 @@ function WorldBuilder.build()
 	shellPart("WallNorth", Vector3.new(800, 62, 2), Vector3.new(0, 119, -391))
 
 	m.PrimaryPart = apron
-	print("[World] Hero Bay V11 built: visual-only glass dome + invisible containment shell (spawn depenetration fixed), open paved centre square (apron only — plaza discs and arena ring wall removed), 100+ stud creative dirt cliff walls, grass bay, 4 identical compass plots (no foundation slabs, plain pillars).")
+	print("[World] Hero Bay V12 built: visual-only glass dome + invisible containment shell (spawn depenetration fixed), open paved centre square (apron only — plaza discs and arena ring wall removed), 100+ stud creative dirt cliff walls, grass bay, 4 identical compass plots (no foundation slabs, plain pillars, signs facing the centre).")
 	return world
 end
 
