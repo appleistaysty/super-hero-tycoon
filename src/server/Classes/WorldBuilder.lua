@@ -1,5 +1,20 @@
 -- WorldBuilder (ModuleScript): ServerScriptService > Classes > WorldBuilder
--- Builds HERO BAY V8: true-centre layout, creative dirt cliffs.
+-- Builds HERO BAY V9: true-centre layout, creative dirt cliffs,
+-- glass dome.
+--
+-- V9 changes, on the owner's orders after the V8 bake:
+--   - GLASS DOME over the whole map: one giant Glass ball part
+--     centred on the island, upper hemisphere doming over the
+--     cliffs (peak ~608) — CanCollide so it keeps players in.
+--   - PLOT FOUNDATION SLABS REMOVED everywhere: the heroPlot
+--     markings keep lawn, gold trim, corner pillars and sign
+--     only. Plot1's base drops 0.88 in Main so its ground floor
+--     sits directly on the lawn (see Main / PlotBuilder).
+--   - ARENA CIRCLES REMOVED: the raised platform disc, gold and
+--     cyan floor rings, diagonal ticks, flat medallion and the
+--     entry steps are all deleted. The ring wall (r 58, four
+--     compass gaps) now stands on the plaza floor itself — the
+--     fight floor is flat plaza stone, clean like TSB.
 --
 -- V8 changes, on the owner's orders after the V7 bake (the fight
 -- centre sat off-centre in the bay, the fountain monument was
@@ -14,7 +29,7 @@
 --     on all four compass lines; spawn sits on the south path.
 --   - CENTREPIECE REMOVED: the fountain pedestal, tiers and water
 --     ring are deleted. The arena centre is open floor — only the
---     flat ring markings remain.
+--     flat ring markings remained (V9 removed those too).
 --   - WALLS GET CREATIVITY + DEEPER DIRT: body (152,96,52), band
 --     (104,66,38), cap (178,128,78); two dark strata seams wrap
 --     every segment at 1/3 and 2/3 height; segment lengths
@@ -72,11 +87,13 @@
 --     stays gone — a real hero statue needs a real 3D mesh, not
 --     blocks).
 --   - FOUR superhero house plots are marked out: Plot1 (the live
---     tycoon, north) plus HERO 2 / 3 / 4: slab, lawn, gold frame,
---     corner pillars with glowing orbs, name sign.
---   - A battle ARENA at the centre: raised fight platform, ring
---     markings, low arc wall with four entry gaps facing the
---     paths, entry steps.
+--     tycoon, north) plus HERO 2 / 3 / 4: lawn, gold frame,
+--     corner pillars with glowing orbs, name sign. (V9 removed
+--     the foundation slabs under all four.)
+--   - A battle ARENA at the centre: flat plaza-stone fight
+--     floor inside a low ring wall with four entry gaps facing
+--     the paths. (V9 removed the raised platform and every
+--     floor circle/marking.)
 --   - CUT entirely: parkour/obby, collectible stars, lighthouse,
 --     pier, boats, beach clutter, clouds, the HERO BAY name board.
 --
@@ -91,9 +108,9 @@
 -- Flicker rule: every overlay / trim sits at least 0.06 above its
 -- surface.
 --
--- Replace logic: a World folder already stamped BayVersion 8 is
+-- Replace logic: a World folder already stamped BayVersion 9 is
 -- returned untouched. Anything else: terrain is cleared and the
--- folder destroyed, then V8 is built fresh.
+-- folder destroyed, then V9 is built fresh.
 
 local WorldBuilder = {}
 
@@ -200,19 +217,16 @@ local function pathBetween(parent, ax, az, bx, bz, width)
 	end
 end
 
--- Marking for one superhero house plot: lawn, foundation slab,
--- gold frame, four corner pillars with glowing orbs, and a name sign.
--- ALL FOUR plots use this (V8) so every plot is dressed identically.
--- withSlab = false drops the marking slab: Plot1 passes false because
--- PlotBuilder's own FoundationSlab has the identical 122x92 footprint
--- and top height (y 1) and would coincide with the marking slab
--- exactly — PlotBuilder's slab serves as Plot1's slab instead.
-local function heroPlot(parent, cx, cz, label, withSlab)
+-- Marking for one superhero house plot: lawn, gold frame, four
+-- corner pillars with glowing orbs, and a name sign.
+-- ALL FOUR plots use this so every plot is dressed identically.
+-- V9: NO foundation slab under any plot (owner's order — the
+-- slabs came off the map). Plot1's tycoon base sits directly on
+-- its lawn instead (Main drops the base 0.88 so its ground floor
+-- lands on the lawn top, y 0.12).
+local function heroPlot(parent, cx, cz, label)
 	P(parent, "PlotLawn", Vector3.new(134, 0.24, 104), Vector3.new(cx, 0, cz), LEAF, Enum.Material.Grass)
-	if withSlab ~= false then
-		P(parent, "FoundationSlab", Vector3.new(122, 2, 92), Vector3.new(cx, 0, cz), GUNMETAL, Enum.Material.Metal)
-	end
-	-- gold frame on the lawn, ringing the slab
+	-- gold frame on the lawn, ringing the building footprint
 	P(parent, "TrimN", Vector3.new(124.4, 0.24, 1.2), Vector3.new(cx, 0.36, cz - 46.6), GOLD, Enum.Material.Metal)
 	P(parent, "TrimS", Vector3.new(124.4, 0.24, 1.2), Vector3.new(cx, 0.36, cz + 46.6), GOLD, Enum.Material.Metal)
 	P(parent, "TrimW", Vector3.new(1.2, 0.24, 94.4), Vector3.new(cx - 61.6, 0.36, cz), GOLD, Enum.Material.Metal)
@@ -242,11 +256,11 @@ function WorldBuilder.build()
 	-- ===== Replace logic: NUCLEAR CLEAN, ALWAYS =====
 	-- The owner's place still held a baked legacy world (lamps, wavy
 	-- terrain rim, long grass) because the old version gate let it
-	-- survive. So: unless the existing folder is already V8, wipe
+	-- survive. So: unless the existing folder is already V9, wipe
 	-- ALL terrain and destroy the folder — whatever version it
 	-- claims to be — then build fresh.
 	local existing = Workspace:FindFirstChild("World")
-	if existing and existing:GetAttribute("BayVersion") == 8 then
+	if existing and existing:GetAttribute("BayVersion") == 9 then
 		return existing
 	end
 	Workspace.Terrain:Clear()
@@ -266,7 +280,7 @@ function WorldBuilder.build()
 
 	local world = Instance.new("Folder", Workspace)
 	world.Name = "World"
-	world:SetAttribute("BayVersion", 8)
+	world:SetAttribute("BayVersion", 9)
 	local m = Instance.new("Model", world)
 	m.Name = "HeroBay"
 
@@ -435,33 +449,11 @@ function WorldBuilder.build()
 	P(m, "ApronFrame", Vector3.new(1.2, 0.12, 217.6), Vector3.new(-109.4, 0.34, CZ), GOLD_SOFT, Enum.Material.Metal)
 	P(m, "ApronFrame", Vector3.new(1.2, 0.12, 217.6), Vector3.new(109.4, 0.34, CZ), GOLD_SOFT, Enum.Material.Metal)
 	-- ===== BATTLE ARENA — the fight ring at the true centre =====
-	-- Raised gunmetal platform, dia 112 (top y 0.9) — scaled up in
-	-- V8. Inside r 56 it swallows the lower plaza discs. The centre
-	-- is OPEN (V8 removed the fountain monument) — only the flat
-	-- floor markings below mark the middle.
-	disc(m, "ArenaPlatform", 112, 1.2, Vector3.new(0, 0.3, CZ), GUNMETAL, Enum.Material.Metal) -- top y 0.9
-	-- Gold medallion ring ON the platform: the flat centre marking
-	-- (the only centrepiece now — it is a marking, not a monument)
-	for i = 0, 17 do
-		local a = math.rad(i * 20)
-		local px = math.cos(a) * 18
-		local pz = CZ + math.sin(a) * 18
-		local trim = P(m, "MedallionTrim", Vector3.new(2.6, 0.18, 0.95), Vector3.new(px, 0.97, pz), GOLD, Enum.Material.Metal)
-		trim.CFrame = CFrame.new(trim.Position) * CFrame.Angles(0, -a, 0)
-	end
-	-- Arena floor markings: gold + cyan dashed rings, diagonal ticks
-	for i = 0, 15 do
-		local a = math.rad(i * 22.5)
-		local gr = P(m, "ArenaGoldRing", Vector3.new(2.6, 0.13, 0.9), Vector3.new(math.cos(a) * 40, 0.965, CZ + math.sin(a) * 40), GOLD, Enum.Material.Metal)
-		gr.CFrame = CFrame.new(gr.Position) * CFrame.Angles(0, -a, 0)
-		local cr = P(m, "ArenaCyanRing", Vector3.new(2.6, 0.1, 0.7), Vector3.new(math.cos(a) * 49, 0.95, CZ + math.sin(a) * 49), CYAN, Enum.Material.Neon)
-		cr.CFrame = CFrame.new(cr.Position) * CFrame.Angles(0, -a, 0)
-	end
-	for i = 0, 3 do
-		local a = math.rad(45 + i * 90)
-		local line = P(m, "ArenaLine", Vector3.new(3.6, 0.1, 0.5), Vector3.new(math.cos(a) * 52, 0.95, CZ + math.sin(a) * 52), GOLD, Enum.Material.Metal)
-		line.CFrame = CFrame.new(line.Position) * CFrame.Angles(0, -a, 0)
-	end
+	-- V9: the raised platform and EVERY floor circle are deleted
+	-- on the owner's order — no platform disc, no gold/cyan rings,
+	-- no diagonal ticks, no medallion. The fight floor is the flat
+	-- plaza stone itself (the discs above), clean like TSB. Only
+	-- the ring wall below encloses it.
 
 	local spawn = Instance.new("SpawnLocation", m)
 	spawn.Name = "WorldSpawn"
@@ -474,16 +466,17 @@ function WorldBuilder.build()
 	spawn.Neutral = true
 	spawn.Duration = 0
 
-	-- ===== Arena centre: OPEN (V8) =====
-	-- The fountain pedestal that stood here (tiers + glass water
-	-- ring) is deleted on the owner's order — no monument at the
-	-- centre. The fight floor is open; only the flat medallion and
-	-- ring markings (above) mark the middle.
-	-- ===== Arena ring wall and entry steps =====
-	-- The wall rings the platform at r 58, standing on the plaza ring
-	-- (top 0.44). Four 20-wide entry gaps face the four plots on the
-	-- compass points; their centre angles are computed from the plot
-	-- positions themselves, so the gaps always line up with the paths.
+	-- ===== Arena centre: OPEN =====
+	-- No monument, no platform, no floor circles (V8 removed the
+	-- fountain; V9 removed the platform and markings). The fight
+	-- floor is the flat plaza stone, open end to end.
+	-- ===== Arena ring wall =====
+	-- The wall rings the fight floor at r 58, standing on the plaza
+	-- ring (top 0.44). Four 20-wide entry gaps face the four plots
+	-- on the compass points; their centre angles are computed from
+	-- the plot positions themselves, so the gaps always line up
+	-- with the paths. With the platform gone (V9) the gaps meet
+	-- the plaza floor at ground level — no steps.
 	local gapTargets = {{0, -240}, {230, -10}, {-230, -10}, {0, 220}} -- Plot1 N, HERO 2 E, HERO 3 W, HERO 4 S
 	local gapAngles = {}
 	for _, t in ipairs(gapTargets) do
@@ -515,21 +508,13 @@ function WorldBuilder.build()
 			trim.CFrame = CFrame.new(trim.Position) * CFrame.Angles(0, yaw, 0)
 		end
 	end
-	-- Two shallow steps in each gap: plaza ring (0.44) up to the
-	-- platform top (0.9), passing through the wall opening.
-	for _, g in ipairs(gapAngles) do
-		local dx, dz = math.cos(g), math.sin(g)
-		local yaw = math.pi / 2 - g
-		local s2 = P(m, "ArenaStep", Vector3.new(14, 0.46, 2.2), Vector3.new(dx * 57.1, 0.67, CZ + dz * 57.1), SLATE, Enum.Material.Concrete) -- inner face abuts the platform edge (r 56) exactly — no coplanar sliver over the platform top
-		s2.CFrame = CFrame.new(s2.Position) * CFrame.Angles(0, yaw, 0)
-		local s1 = P(m, "ArenaStep", Vector3.new(14, 0.21, 2.2), Vector3.new(dx * 59.2, 0.545, CZ + dz * 59.2), SLATE, Enum.Material.Concrete)
-		s1.CFrame = CFrame.new(s1.Position) * CFrame.Angles(0, yaw, 0)
-	end
+	-- (V9: the entry steps are deleted with the platform — the
+	-- gaps open straight onto the plaza floor.)
 	-- ===== PATHS — apron edge to each plot's near edge (V8) =====
 	-- Paths start at the apron boundary (their gold borders and
 	-- seams ride at 0.37-0.40, above the apron's 0.28, so running
 	-- them under the apron would poke through) and run on the four
-	-- compass lines from C to each plot's foundation edge. The
+	-- compass lines from C to each plot's lawn edge. The
 	-- Plot1 path stops just short of the HERO 1 sign, which stands
 	-- as a gateway across the path line at the plot's south edge.
 	pathBetween(m, 0, -120, 0, -184, 14) -- apron north edge -> Plot1 (north)
@@ -537,18 +522,30 @@ function WorldBuilder.build()
 	pathBetween(m, -110, -10, -169, -10, 14) -- apron west edge -> HERO 3 (west)
 	pathBetween(m, 0, 100, 0, 174, 14) -- apron south edge -> HERO 4 (south)
 
-	-- ===== The four superhero house plots — IDENTICAL dress (V8) =====
-	-- All four use heroPlot: same lawn, slab, trim, pillars, sign.
-	-- Plot1 (HERO 1) drops the marking slab only: PlotBuilder's own
-	-- FoundationSlab has the identical footprint and top height and
-	-- would coincide with it exactly.
-	heroPlot(m, 0, -240, "HERO 1", false)
+	-- ===== The four superhero house plots — IDENTICAL dress =====
+	-- All four use heroPlot with identical form: same lawn, trim,
+	-- pillars, sign — and (V9) no foundation slab under any of
+	-- them.
+	heroPlot(m, 0, -240, "HERO 1")
 	heroPlot(m, 230, -10, "HERO 2")
 	heroPlot(m, -230, -10, "HERO 3")
 	heroPlot(m, 0, 220, "HERO 4")
 
+	-- ===== GLASS DOME over the whole map (V9) =====
+	-- One giant Glass ball centred on the island at y -2: the
+	-- lower hemisphere sinks below the water, the upper hemisphere
+	-- domes over the bay — radius 610 clears the cliff corners
+	-- (diagonal ~598) and the peak reaches ~608. CanCollide keeps
+	-- players in; CanQuery/CanTouch off so it never interferes
+	-- with clicks or touch. Built here like everything else, so
+	-- the version wipe removes and rebuilds it with the world.
+	local dome = ball(m, "GlassDome", Vector3.new(1220, 1220, 1220), Vector3.new(0, -2, -10), Color3.fromRGB(200, 225, 255), Enum.Material.Glass, 0.82)
+	dome.CanCollide = true
+	dome.CanQuery = false
+	dome.CanTouch = false
+
 	m.PrimaryPart = plazaOuter
-	print("[World] Hero Bay V8 built: true-centre arena (dia 112), 100+ stud creative dirt cliff walls, dirt bay, 4 identical compass plots.")
+	print("[World] Hero Bay V9 built: glass dome over the bay, true-centre arena (flat plaza floor, ring wall r 58), 100+ stud creative dirt cliff walls, dirt bay, 4 identical compass plots (no foundation slabs).")
 	return world
 end
 
