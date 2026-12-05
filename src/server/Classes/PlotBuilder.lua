@@ -2,6 +2,10 @@
 -- Builds the whole V7 tycoon base (all parts, stage-tagged) into a plot folder.
 -- Nothing is visible-logic here: TycoonSystem hides stages > 0 at server start
 -- and reveals them as the button chain is bought.
+-- Buildings phase: the built model is named "Building" (it was
+-- "HeroTycoonBaseV6" before). Main keeps a bake only under the
+-- new name at the right spot — a legacy-named bake is treated
+-- as stale and rebuilt.
 -- V8: build(plot, origin) — the base is built around (0,0,-20); pass
 -- origin to have every part shifted there after the build (Main
 -- passes (0,-0.88,-240) so Plot1 sits at the north plot point,
@@ -23,7 +27,7 @@ local buildF = folder(plot, "Build")
 local prodF = folder(plot, "Production")
 
 local model = Instance.new("Model", plot)
-model.Name = "HeroTycoonBaseV6"
+model.Name = "Building"
 
 local GUN = Color3.fromRGB(32, 36, 48)
 local GUN2 = Color3.fromRGB(44, 50, 66)
