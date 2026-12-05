@@ -11,6 +11,14 @@
 -- place's saved Atmosphere was pinkish and the only-if-missing
 -- creation values never overrode it; that was the pink wash over
 -- the dirt in the owner's editor and Play views.
+-- V12: midday sun. The 100–132-stud cliffs threw a giant shadow
+-- across most of the map at ClockTime 14.2 (owner: "no shadow" —
+-- the whole field sat in murky shade and the sky read pink/evening).
+-- ClockTime is now 12.6 (near-overhead sun, so cliff shadows shrink
+-- to thin strips at the wall bases) and Brightness / Ambient /
+-- OutdoorAmbient / GlobalShadows are set unconditionally alongside
+-- it, so an old saved place picks the whole midday setup up. Real
+-- shadows stay ON (GlobalShadows true) — they just become short.
 --
 -- Everything else that used to live here is CUT by owner order in V3:
 -- leaderstats Stars, collectible stars, bounce pads, speed pads and the
@@ -23,7 +31,13 @@ local Lighting = game:GetService("Lighting")
 local WorldSystem = {}
 
 function WorldSystem.start()
-	Lighting.ClockTime = 14.2 -- V7: bright afternoon, set unconditionally
+	-- V12: midday, set unconditionally — near-overhead sun so the
+	-- cliffs stop shadowing the whole map; bright, even light.
+	Lighting.ClockTime = 12.6
+	Lighting.Brightness = 3
+	Lighting.Ambient = Color3.fromRGB(155, 155, 168)
+	Lighting.OutdoorAmbient = Color3.fromRGB(185, 190, 205)
+	Lighting.GlobalShadows = true -- keep real shadows; at noon they are short
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 	if not atmo then
 		atmo = Instance.new("Atmosphere", Lighting)
@@ -43,7 +57,7 @@ function WorldSystem.start()
 		bloom.Size = 24
 		bloom.Threshold = 1.2
 	end
-	print("[World] Hero Bay systems live: bright afternoon lighting set.")
+	print("[World] Hero Bay systems live: midday lighting set.")
 end
 
 return WorldSystem
