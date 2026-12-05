@@ -4,8 +4,10 @@
 -- and reveals them as the button chain is bought.
 -- V8: build(plot, origin) — the base is built around (0,0,-20); pass
 -- origin to have every part shifted there after the build (Main
--- passes (0,0,-240) so Plot1 sits at the north plot point). The
--- default is (0,0,-20), the historical behaviour.
+-- passes (0,-0.88,-240) so Plot1 sits at the north plot point,
+-- dropped 0.88 since V9 removed the foundation slab — see the
+-- FOUNDATION section). The default is (0,0,-20), the historical
+-- behaviour.
 
 local PlotBuilder = {}
 
@@ -147,7 +149,11 @@ local function glassRow(centres, w)
 end
 
 -- ================= FOUNDATION =================
-P(baseF, "FoundationSlab", Vector3.new(122, 2, 92), Vector3.new(0, 0, -20), GUN, Enum.Material.Concrete)
+-- V9: the foundation slab is GONE (owner's order — plot
+-- foundations came off the map). The base's lowest part is now
+-- the GroundFloor (build centre y 1.2, bottom y 1.0); Main drops
+-- the whole base 0.88 via the origin so that bottom lands
+-- exactly on the plot lawn top (y 0.12).
 P(baseF, "GroundFloor", Vector3.new(110, 0.4, 80), Vector3.new(0, 1.2, -20), FLOORC, Enum.Material.SmoothPlastic)
 -- Spawn on the EAST side — well clear of the door corridor
 P(baseF, "SpawnPadBase", Vector3.new(10, 0.25, 10), Vector3.new(30, 1.55, 8), STEEL, Enum.Material.Metal)
@@ -489,7 +495,7 @@ end
 		end
 	end
 
-	model.PrimaryPart = baseF:FindFirstChild("FoundationSlab")
+	model.PrimaryPart = baseF:FindFirstChild("GroundFloor") -- V9: the ground floor is the base's root part now
 	return model
 end
 
