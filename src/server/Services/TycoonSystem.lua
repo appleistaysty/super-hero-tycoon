@@ -102,16 +102,23 @@ local rebirths = 0
 local beltSpeed = 8
 local spawnWait = 2.0
 local FLOOR_Y = {[1] = 1.4, [2] = 16.4, [3] = 31.4, [4] = 46.4}
--- V8: PlotBuilder can shift the whole base away from its build origin
--- (0,0,-20) — Plot1 now sits at (0,0,-240). Derive the plot's offset
--- from the foundation slab's real position so product spawning and
--- the drop-tube threshold track the belts wherever the base sits.
-local slab = root:WaitForChild("Base"):WaitForChild("FoundationSlab")
-local OFF_X = slab.Position.X
-local OFF_Z = slab.Position.Z + 20
+-- V8/V9: PlotBuilder can shift the whole base away from its build
+-- origin (0,0,-20) — Plot1 now sits at (0,-0.88,-240). Derive the
+-- plot's offset from the ground floor's real position so product
+-- spawning and the drop-tube threshold track the belts wherever
+-- the base sits. (V9: the derivation used the foundation slab
+-- until the slab was deleted; the ground floor — build position
+-- (0, 1.2, -20) — is the reference part now. OFF_Y matters as of
+-- V9: FLOOR_Y/PRODUCT_Y are absolute build heights, and the base
+-- dropped 0.88 when the slab came out, so product spawn height
+-- and the drop floor must drop with it.)
+local groundFloor = root:WaitForChild("Base"):WaitForChild("GroundFloor")
+local OFF_X = groundFloor.Position.X
+local OFF_Z = groundFloor.Position.Z + 20
+local OFF_Y = groundFloor.Position.Y - 1.2
 local BELT_X = -25 + OFF_X
 local PRODUCT_Y = {}
-for f, y in pairs(FLOOR_Y) do PRODUCT_Y[f] = y + 2.5 end
+for f, y in pairs(FLOOR_Y) do PRODUCT_Y[f] = y + 2.5 + OFF_Y end
 
 local DROPPERS = {
 	{key = "D1", floor = 1, z = -40, value = 10, active = false},
