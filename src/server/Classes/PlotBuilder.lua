@@ -2,10 +2,14 @@
 -- Builds the whole V7 tycoon base (all parts, stage-tagged) into a plot folder.
 -- Nothing is visible-logic here: TycoonSystem hides stages > 0 at server start
 -- and reveals them as the button chain is bought.
+-- V8: build(plot, origin) — the base is built around (0,0,-20); pass
+-- origin to have every part shifted there after the build (Main
+-- passes (0,0,-240) so Plot1 sits at the north plot point). The
+-- default is (0,0,-20), the historical behaviour.
 
 local PlotBuilder = {}
 
-function PlotBuilder.build(plot)
+function PlotBuilder.build(plot, origin)
 local function folder(parent, name)
 	local f = parent:FindFirstChild(name) or Instance.new("Folder", parent)
 	f.Name = name
@@ -469,6 +473,21 @@ for _, x in ipairs({-38, 30}) do
 end
 
 -- ================= PRODUCTION LOOP (the working conveyor — no visual flicker in here) =================
+
+	-- V8 origin shift: everything above is built around (0,0,-20).
+	-- If the caller asked for another origin, shift every part by
+	-- the difference (all parts are Anchored; Guis are children of
+	-- parts and ride along). Writing Position preserves each part's
+	-- rotation, so CFrame-posed parts (button discs) shift cleanly.
+	origin = origin or Vector3.new(0, 0, -20)
+	local shift = origin - Vector3.new(0, 0, -20)
+	if shift.Magnitude > 0 then
+		for _, d in ipairs(plot:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Position = d.Position + shift
+			end
+		end
+	end
 
 	model.PrimaryPart = baseF:FindFirstChild("FoundationSlab")
 	return model
