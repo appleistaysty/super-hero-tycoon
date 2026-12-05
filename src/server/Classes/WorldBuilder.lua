@@ -1,7 +1,22 @@
 -- WorldBuilder (ModuleScript): ServerScriptService > Classes > WorldBuilder
--- Builds HERO BAY V12: true-centre layout, creative dirt cliffs,
--- glass dome, invisible containment shell, grass ground, open
--- paved centre, plot signs facing the centre.
+-- Builds HERO BAY V13: true-centre layout, creative dirt cliffs,
+-- grass ground, open paved centre, and four plots marked by
+-- nothing but a patch of different grass. No dome, no signs, no
+-- pillars, no trim.
+--
+-- V13 changes (full strip-down, on the owner's orders after he
+-- saw the finished houses):
+--   - HOUSES GONE: the hero houses on plots 2-4 are deleted
+--     (BuildingBuilder is removed from the pack entirely; Main
+--     no longer builds them).
+--   - PLOT MARKINGS GONE: the corner pillars, gold trim lines
+--     and name signs are removed from ALL FOUR plots. A plot is
+--     now marked ONLY by its lawn — a 134x104 patch of
+--     different-shade grass (top y 0.12).
+--   - DOME GONE: the glass dome AND its invisible containment
+--     shell (ceiling + four upper walls) are removed — the shell
+--     existed only for the dome. Nothing contains the bay now
+--     but the cliffs themselves.
 --
 -- V12 changes (buildings phase):
 --   - SIGN FIX: each plot's name sign now stands on the lawn
@@ -125,10 +140,10 @@
 --     stays gone — a real hero statue needs a real 3D mesh, not
 --     blocks).
 --   - FOUR superhero house plots are marked out: Plot1 (the live
---     tycoon, north) plus HERO 2 / 3 / 4: lawn, gold frame,
---     corner pillars, name sign. (V9 removed the foundation
---     slabs under all four; V11 removed the pillars' glowing
---     orbs.)
+--     tycoon, north) plus HERO 2 / 3 / 4. (V13: the marking is
+--     the bare lawn patch only — V9 removed the foundation
+--     slabs under all four; V13 removed the gold frame, corner
+--     pillars and name signs.)
 --   - The CENTRE is an open paved square (the apron) — the
 --     fight ground. (V9 removed the raised platform and floor
 --     markings; V11 removed the plaza discs and the arena ring
@@ -147,16 +162,14 @@
 -- Flicker rule: every overlay / trim sits at least 0.06 above its
 -- surface.
 --
--- Replace logic: a World folder already stamped BayVersion 12 is
+-- Replace logic: a World folder already stamped BayVersion 13 is
 -- returned untouched. Anything else: terrain is cleared and the
--- folder destroyed, then V12 is built fresh.
+-- folder destroyed, then V13 is built fresh.
 
 local WorldBuilder = {}
 
 -- ===== Palette (the ONLY colours in the world) =====
 local NAVY = Color3.fromRGB(27, 32, 46)
-local GUNMETAL = Color3.fromRGB(45, 50, 66)
-local GOLD = Color3.fromRGB(217, 164, 65)
 local GOLD_SOFT = Color3.fromRGB(242, 228, 198)
 local CYAN = Color3.fromRGB(70, 200, 255)
 local CREAM = Color3.fromRGB(236, 232, 225)
@@ -191,39 +204,6 @@ local function P(parent, name, size, pos, color, mat, trans)
 	return p
 end
 
--- Standing cylinder (pole / trunk / tower): a Cylinder part's length runs
--- along its local X, so rotate Z 90° to stand it upright.
-local function pole(parent, name, dia, height, pos, color, mat, trans)
-	local p = P(parent, name, Vector3.new(height, dia, dia), pos, color, mat, trans)
-	p.Shape = Enum.PartType.Cylinder
-	p.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
-	return p
-end
-
-local function ball(parent, name, size, pos, color, mat, trans)
-	local p = P(parent, name, size, pos, color, mat, trans)
-	p.Shape = Enum.PartType.Ball
-	return p
-end
-
--- Sign board. Text faces +Z (south, toward the reader) — per project rule that
--- means the SurfaceGui goes on Enum.NormalId.Back.
-local function sign(parent, name, size, pos, text, textColor)
-	local board = P(parent, name, size, pos, NAVY, Enum.Material.Metal)
-	local sg = Instance.new("SurfaceGui", board)
-	sg.Face = Enum.NormalId.Back
-	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	sg.PixelsPerStud = 50
-	local t = Instance.new("TextLabel", sg)
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.Text = text
-	t.TextColor3 = textColor
-	t.Font = Enum.Font.GothamBold
-	t.TextScaled = true
-	return board
-end
-
 -- Promenade path between any two points: slate cobblestone centre
 -- strip, two gold-soft border strips floated above it, darker cross
 -- seams every ~14 studs. Borders and seams are placed in the
@@ -247,49 +227,15 @@ local function pathBetween(parent, ax, az, bx, bz, width)
 	end
 end
 
--- Marking for one superhero house plot: lawn, gold frame, four
--- corner pillars, and a name sign. (V11: the pillars' glowing
--- orbs are removed — the pillars stand plain.)
--- ALL FOUR plots use this so every plot is dressed identically.
--- V9: NO foundation slab under any plot (owner's order — the
--- slabs came off the map). Plot1's tycoon base sits directly on
--- its lawn instead (Main drops the base 0.88 so its ground floor
--- lands on the lawn top, y 0.12).
-local function heroPlot(parent, cx, cz, label)
+-- Marking for one superhero house plot: the LAWN, and nothing
+-- else. (V13 strip-down: the gold frame, corner pillars and name
+-- sign are all gone — the patch of different-shade grass IS the
+-- plot marker now.) ALL FOUR plots use this so every plot is
+-- marked identically. Plot1's tycoon base sits directly on its
+-- lawn (Main drops the base 0.88 so its ground floor lands on
+-- the lawn top, y 0.12).
+local function heroPlot(parent, cx, cz)
 	P(parent, "PlotLawn", Vector3.new(134, 0.24, 104), Vector3.new(cx, 0, cz), LEAF, Enum.Material.Grass)
-	-- gold frame on the lawn, ringing the building footprint
-	P(parent, "TrimN", Vector3.new(124.4, 0.24, 1.2), Vector3.new(cx, 0.36, cz - 46.6), GOLD, Enum.Material.Metal)
-	P(parent, "TrimS", Vector3.new(124.4, 0.24, 1.2), Vector3.new(cx, 0.36, cz + 46.6), GOLD, Enum.Material.Metal)
-	P(parent, "TrimW", Vector3.new(1.2, 0.24, 94.4), Vector3.new(cx - 61.6, 0.36, cz), GOLD, Enum.Material.Metal)
-	P(parent, "TrimE", Vector3.new(1.2, 0.24, 94.4), Vector3.new(cx + 61.6, 0.36, cz), GOLD, Enum.Material.Metal)
-	-- corner pillars (V11: plain posts — the glowing orbs are gone)
-	for _, px in ipairs({-56, 56}) do
-		for _, pz in ipairs({-41, 41}) do
-			pole(parent, "CornerPillar", 1.6, 7, Vector3.new(cx + px, 4.5, cz + pz), GUNMETAL, Enum.Material.Metal)
-		end
-	end
-	-- name sign on the lawn edge that FACES the map centre
-	-- (0,-10) — the side the plot's path arrives from — with the
-	-- board yawed so its text reads correctly for a player
-	-- walking in from the centre. (V12 fix: the sign used to sit
-	-- on the geometric south edge of every plot, which put it on
-	-- the far side for HERO 2 / 3 / 4.) A Y-rotation by yaw sends
-	-- the board's local +Z to (sin yaw, 0, cos yaw); pointing +Z
-	-- at the centre keeps the sign() helper's Back-face SurfaceGui
-	-- readable from the centre side on all four plots. The sign
-	-- stands 1.5 studs beyond the lawn edge on the centre side:
-	-- the z-edges sit 53.5 from the plot centre, the x-edges 68.5
-	-- (the lawn is 134 wide x 104 deep).
-	local dx, dz = 0 - cx, -10 - cz
-	local yaw = math.atan2(dx, dz)
-	local ux, uz = math.sin(yaw), math.cos(yaw)
-	local px, pz = uz, -ux -- perpendicular to the facing direction, for the two posts
-	local edgeDist = (math.abs(uz) >= math.abs(ux)) and 53.5 or 68.5
-	local sx, sz = cx + ux * edgeDist, cz + uz * edgeDist
-	local board = sign(parent, "PlotSign", Vector3.new(16, 2.6, 0.4), Vector3.new(sx, 3.4, sz), label, GOLD)
-	board.CFrame = CFrame.new(board.Position) * CFrame.Angles(0, yaw, 0)
-	P(parent, "SignPost", Vector3.new(0.5, 3.4, 0.5), Vector3.new(sx - px * 6.5, 1.7, sz - pz * 6.5), GUNMETAL, Enum.Material.Metal)
-	P(parent, "SignPost", Vector3.new(0.5, 3.4, 0.5), Vector3.new(sx + px * 6.5, 1.7, sz + pz * 6.5), GUNMETAL, Enum.Material.Metal)
 end
 
 function WorldBuilder.build()
@@ -303,11 +249,11 @@ function WorldBuilder.build()
 	-- ===== Replace logic: NUCLEAR CLEAN, ALWAYS =====
 	-- The owner's place still held a baked legacy world (lamps, wavy
 	-- terrain rim, long grass) because the old version gate let it
-	-- survive. So: unless the existing folder is already V12, wipe
+	-- survive. So: unless the existing folder is already V13, wipe
 	-- ALL terrain and destroy the folder — whatever version it
 	-- claims to be — then build fresh.
 	local existing = Workspace:FindFirstChild("World")
-	if existing and existing:GetAttribute("BayVersion") == 12 then
+	if existing and existing:GetAttribute("BayVersion") == 13 then
 		return existing
 	end
 	Workspace.Terrain:Clear()
@@ -327,7 +273,7 @@ function WorldBuilder.build()
 
 	local world = Instance.new("Folder", Workspace)
 	world.Name = "World"
-	world:SetAttribute("BayVersion", 12)
+	world:SetAttribute("BayVersion", 13)
 	local m = Instance.new("Model", world)
 	m.Name = "HeroBay"
 
@@ -504,72 +450,22 @@ function WorldBuilder.build()
 	-- Paths start at the apron boundary (their gold borders and
 	-- seams ride at 0.37-0.40, above the apron's 0.28, so running
 	-- them under the apron would poke through) and run on the four
-	-- compass lines from C to each plot's lawn edge. The
-	-- Plot1 path stops just short of the HERO 1 sign, which stands
-	-- as a gateway across the path line at the plot's south edge.
+	-- compass lines from C to each plot's lawn edge.
 	pathBetween(m, 0, -120, 0, -184, 14) -- apron north edge -> Plot1 (north)
 	pathBetween(m, 110, -10, 169, -10, 14) -- apron east edge -> HERO 2 (east)
 	pathBetween(m, -110, -10, -169, -10, 14) -- apron west edge -> HERO 3 (west)
 	pathBetween(m, 0, 100, 0, 174, 14) -- apron south edge -> HERO 4 (south)
 
-	-- ===== The four superhero house plots — IDENTICAL dress =====
-	-- All four use heroPlot with identical form: same lawn, trim,
-	-- pillars, sign — and (V9) no foundation slab under any of
-	-- them.
-	heroPlot(m, 0, -240, "HERO 1")
-	heroPlot(m, 230, -10, "HERO 2")
-	heroPlot(m, -230, -10, "HERO 3")
-	heroPlot(m, 0, 220, "HERO 4")
-
-	-- ===== GLASS DOME over the whole map (V9, collision V10) =====
-	-- One giant Glass ball centred on the island at y -2: the
-	-- lower hemisphere sinks below the water, the upper hemisphere
-	-- domes over the bay — radius 610 clears the cliff corners
-	-- (diagonal ~598) and the peak reaches ~608. Built here like
-	-- everything else, so the version wipe removes and rebuilds
-	-- it with the world.
-	-- CanCollide is FALSE — the dome is purely visual (V10). It
-	-- shipped collidable in V9 and the owner spawned ON TOP of
-	-- it: the spawn point sits inside this solid volume, so
-	-- Roblox depenetration ejected his character to the nearest
-	-- outside surface — the dome's peak. ANY collidable volume
-	-- containing the spawn point breaks spawning the same way,
-	-- so containment lives in the shell below, never in a volume
-	-- that wraps the ground. CanQuery/CanTouch off so it never
-	-- interferes with clicks or touch either.
-	local dome = ball(m, "GlassDome", Vector3.new(1220, 1220, 1220), Vector3.new(0, -2, -10), Color3.fromRGB(200, 225, 255), Enum.Material.Glass, 0.82)
-	dome.CanCollide = false
-	dome.CanQuery = false
-	dome.CanTouch = false
-
-	-- ===== CONTAINMENT SHELL (V10) =====
-	-- Invisible walls + ceiling that actually keep players in,
-	-- placed so they contain NO volume anywhere near the ground
-	-- or the spawn (0, 0.6, 135): every part lives at y 88 or
-	-- above, and all gameplay space is below that. The ceiling
-	-- (y 150, just above the tallest cliff at 132) stops flight
-	-- out of the bay; the four upper walls ride 1 stud inside
-	-- the cliff inner faces (x ±382, z 372 / -392) from y 88 to
-	-- the ceiling, sealing the band between the cliff tops
-	-- (100–132) and the lid — a player climbing a cliff face
-	-- meets the invisible wall at y 88. Fully transparent,
-	-- CanQuery/CanTouch off; collision is their only job.
-	local shell = Instance.new("Model", m)
-	shell.Name = "Containment"
-	local function shellPart(name, size, pos)
-		local p = P(shell, name, size, pos, Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, 1)
-		p.CanQuery = false
-		p.CanTouch = false
-		return p
-	end
-	shellPart("Ceiling", Vector3.new(1700, 4, 1700), Vector3.new(0, 150, -10))
-	shellPart("WallEast", Vector3.new(2, 62, 800), Vector3.new(381, 119, -10))
-	shellPart("WallWest", Vector3.new(2, 62, 800), Vector3.new(-381, 119, -10))
-	shellPart("WallSouth", Vector3.new(800, 62, 2), Vector3.new(0, 119, 371))
-	shellPart("WallNorth", Vector3.new(800, 62, 2), Vector3.new(0, 119, -391))
+	-- ===== The four superhero house plots — IDENTICAL marks =====
+	-- All four use heroPlot: the same bare lawn patch and nothing
+	-- else (V13 — trim, pillars and signs are gone).
+	heroPlot(m, 0, -240)
+	heroPlot(m, 230, -10)
+	heroPlot(m, -230, -10)
+	heroPlot(m, 0, 220)
 
 	m.PrimaryPart = apron
-	print("[World] Hero Bay V12 built: visual-only glass dome + invisible containment shell (spawn depenetration fixed), open paved centre square (apron only — plaza discs and arena ring wall removed), 100+ stud creative dirt cliff walls, grass bay, 4 identical compass plots (no foundation slabs, plain pillars, signs facing the centre).")
+	print("[World] Hero Bay V13 built: strip-down — plots are bare grass patches (no trim, pillars or signs), no glass dome and no containment shell, open paved centre square (apron only), 100+ stud creative dirt cliff walls, grass bay, 4 identical compass plots.")
 	return world
 end
 
